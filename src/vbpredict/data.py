@@ -187,7 +187,7 @@ def _download(url: str, dest: Path, session) -> None:
     tmp.replace(dest)
 
 
-def _read_manifest(raw_dir: Path) -> dict | None:
+def read_manifest(raw_dir: Path) -> dict | None:
     path = raw_dir / MANIFEST_NAME
     if not path.is_file():
         return None
@@ -224,9 +224,9 @@ def sync_data(config: Config, session=None, force: bool = False) -> dict:
     sha = resolve_commit(cfg, session)
     season_files = list_season_files(cfg, sha, session)
 
-    if not force and _is_up_to_date(_read_manifest(raw_dir), sha, list(season_files), raw_dir):
+    if not force and _is_up_to_date(read_manifest(raw_dir), sha, list(season_files), raw_dir):
         print(f"Data already up to date at commit {sha[:7]}.")
-        return _read_manifest(raw_dir)
+        return read_manifest(raw_dir)
 
     files: list[SeasonFile] = []
     for year, filename in season_files.items():

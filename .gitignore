@@ -12,3 +12,6 @@ data/raw/
 
 # macOS
 .DS_Store
+
+# Derived tables (re-created from data/raw)
+data/processed/
