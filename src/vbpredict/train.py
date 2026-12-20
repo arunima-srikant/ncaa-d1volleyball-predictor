@@ -44,6 +44,7 @@ from sklearn.preprocessing import StandardScaler
 from xgboost import XGBClassifier
 
 from vbpredict.config import Config, ModelConfig
+from vbpredict.features import apply_fill_values, fit_fill_values
 
 MODEL_NAMES = ("logreg", "xgboost")
 
@@ -139,6 +140,16 @@ def score(y_true, p, threshold: float) -> dict[str, float]:
     }
 
 
+def pooled_scores(predictions: pd.DataFrame, model: str, seasons=None) -> dict[str, float]:
+    """Metrics over the out-of-fold predictions, optionally for some seasons only.
+    Each fold's own threshold decides its own accuracy."""
+    rows = predictions if seasons is None else predictions[predictions["season"].isin(list(seasons))]
+    correct = (rows[f"p_{model}"] >= rows[f"threshold_{model}"]).astype(int) == rows["win"]
+    metrics = score(rows["win"], rows[f"p_{model}"], 0.5)
+    metrics["accuracy"] = float(correct.mean())
+    return metrics
+
+
 # --- walk-forward evaluation --------------------------------------------------
 @dataclass
 class Evaluation:
@@ -151,16 +162,29 @@ def _rows(frame: pd.DataFrame, seasons) -> pd.DataFrame:
     return frame[frame["season"].isin(list(seasons))]
 
 
-def evaluate_walk_forward(frame: pd.DataFrame, columns: list[str], cfg: ModelConfig) -> Evaluation:
-    """Train on the past, predict the next season, repeat."""
+def _fill_split(train, val, test, fill_columns):
+    """Fill gaps in `fill_columns` using medians from the training rows only."""
+    if not fill_columns:
+        return train, val, test, {}
+    fill_values = fit_fill_values(train, list(fill_columns))
+    return (apply_fill_values(train, fill_values), apply_fill_values(val, fill_values),
+            apply_fill_values(test, fill_values) if test is not None else None, fill_values)
+
+
+def evaluate_walk_forward(
+    frame: pd.DataFrame, columns: list[str], cfg: ModelConfig, fill_columns: list[str] = (),
+) -> Evaluation:
+    """Train on the past, predict the next season, repeat. `fill_columns` are
+    columns with gaps that get filled per fold from the training seasons."""
     splits = walk_forward_splits(sorted(frame["season"].unique().tolist()))
     folds: list[dict[str, Any]] = []
     pieces: list[pd.DataFrame] = []
 
     for split in splits:
-        train = _rows(frame, split.train)
-        val = _rows(frame, [split.validation])
-        test = _rows(frame, [split.test])
+        train, val, test, _ = _fill_split(
+            _rows(frame, split.train), _rows(frame, [split.validation]),
+            _rows(frame, [split.test]), fill_columns,
+        )
         out = test[["match_key", "team", "season", "win"]].copy()
 
         for name in MODEL_NAMES:
@@ -184,24 +208,21 @@ def evaluate_walk_forward(frame: pd.DataFrame, columns: list[str], cfg: ModelCon
         pieces.append(out)
 
     predictions = pd.concat(pieces, ignore_index=True)
-    pooled = {}
-    for name in MODEL_NAMES:
-        # Each fold's own threshold decides its own accuracy; pool the correct/incorrect calls.
-        correct = ((predictions[f"p_{name}"] >= predictions[f"threshold_{name}"]).astype(int)
-                   == predictions["win"])
-        metrics = score(predictions["win"], predictions[f"p_{name}"], 0.5)
-        metrics["accuracy"] = float(correct.mean())
-        pooled[name] = metrics
+    pooled = {name: pooled_scores(predictions, name) for name in MODEL_NAMES}
     return Evaluation(folds=folds, pooled=pooled, predictions=predictions)
 
 
 # --- final model --------------------------------------------------------------
-def train_final_models(frame: pd.DataFrame, columns: list[str], cfg: ModelConfig) -> dict[str, Any]:
+def train_final_models(
+    frame: pd.DataFrame, columns: list[str], cfg: ModelConfig, fill_columns: list[str] = (),
+) -> dict[str, Any]:
     """Fit both models the way the app will use them: all seasons but the newest
     train, the newest validates (early stopping and threshold)."""
     split = final_split(sorted(frame["season"].unique().tolist()))
-    train, val = _rows(frame, split.train), _rows(frame, [split.validation])
-    result: dict[str, Any] = {"split": split, "models": {}, "thresholds": {}}
+    train, val, _, fill_values = _fill_split(
+        _rows(frame, split.train), _rows(frame, [split.validation]), None, fill_columns
+    )
+    result: dict[str, Any] = {"split": split, "models": {}, "thresholds": {}, "fill_values": fill_values}
     for name in MODEL_NAMES:
         model = fit_model(name, cfg, train[columns], train["win"], val[columns], val["win"])
         result["models"][name] = model
@@ -224,6 +245,8 @@ def save_artifacts(
     joblib.dump(final["models"]["logreg"], out_dir / "models" / "logreg.joblib")
     final["models"]["xgboost"].save_model(out_dir / "models" / "xgboost.json")
     evaluation.predictions.to_csv(out_dir / "oof_predictions.csv", index=False)
+    # The app must fill gaps in new inputs with these same training-season medians.
+    (out_dir / "fill_values.json").write_text(json.dumps(final["fill_values"], indent=2))
 
     split = final["split"]
     report = {
@@ -236,6 +259,7 @@ def save_artifacts(
             "thresholds": final["thresholds"],
             "xgboost_trees": int(final["models"]["xgboost"].best_iteration) + 1,
         },
+        "feature_options": asdict(cfg.features),
         "walk_forward": {"folds": evaluation.folds, "pooled": evaluation.pooled},
         "settings": asdict(cfg.model),
         "versions": {
@@ -272,15 +296,15 @@ def main() -> None:
         raise SystemExit("no data found: run  python -m vbpredict.data  first")
 
     names = [f["filename"] for f in manifest["files"]]
-    table = build_features(clean_matches(load_matches(cfg.paths.raw_dir, names)))
+    table = build_features(clean_matches(load_matches(cfg.paths.raw_dir, names)), cfg.features)
     columns = table.model_columns
     print(f"{len(table.frame):,} rows, {len(columns)} model columns, "
           f"seasons {sorted(table.frame['season'].unique().tolist())}")
 
-    evaluation = evaluate_walk_forward(table.frame, columns, cfg.model)
+    evaluation = evaluate_walk_forward(table.frame, columns, cfg.model, table.fill_columns)
     print(format_summary(evaluation))
 
-    final = train_final_models(table.frame, columns, cfg.model)
+    final = train_final_models(table.frame, columns, cfg.model, table.fill_columns)
     data_info = {
         "source_repo": manifest["source_repo"], "ref": manifest["ref"],
         "commit_sha": manifest["commit_sha"], "rows": int(len(table.frame)),

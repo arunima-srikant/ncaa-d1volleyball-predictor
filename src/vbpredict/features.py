@@ -15,22 +15,28 @@ Two deliberate differences from the thesis script, neither changing a value:
   order for ties varies by platform);
 - opponent lookups are vectorized instead of looping row by row.
 
-Known weaknesses that are kept for now and fixed in later, measured steps:
-the Elo update runs twice per match, and missing values are filled with medians
-computed over all seasons (see `finalize_features`).
+Three known weaknesses of the thesis code can be switched off with
+FeatureOptions (config.yaml, section "features"); their measured effect is
+reported by `python -m vbpredict.experiments`:
+  - raw season-spanning totals that grow every year (drop_count_features),
+  - median filling over all seasons including test (train_only_medians),
+  - the Elo update applied twice per match (elo_single_update).
+The defaults reproduce the thesis exactly.
 """
 
 from __future__ import annotations
 
 import warnings
 from collections import defaultdict
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 
 import numpy as np
 import pandas as pd
 
+from vbpredict.config import FeatureOptions
+
 # --- Elo settings -----------------------------------------------------------
-K = 32  # how far one result moves a rating
+K = 32  # default step size: how far one result moves a rating (see FeatureOptions.elo_k)
 SEASON_DECAY = 0.75  # at each new season, ratings shrink 25% toward 1500
 BASE_RATING = 1500
 
@@ -87,6 +93,23 @@ NEW_FEATURES = [
 
 ALL_FEATURES = CORE_FEATURES + NEW_FEATURES
 
+# Raw season-spanning totals. They never reset, so they grow every year
+# (median kills so far: 377 in 2020-21, 6,707 in 2025-26). A model trained on
+# early seasons sees values far outside its training range, and the features
+# partly encode "which year is it". The per-set rates cover the same ground.
+COUNT_FEATURES = [
+    f"{prefix}cum_{stat}_prev"
+    for prefix in ("", "opp_")
+    for stat in ("kills", "errors", "aces", "assists", "digs")
+] + ["kills_diff", "errors_diff", "aces_diff", "assists_diff", "digs_diff"]
+
+
+def model_feature_names(options: FeatureOptions) -> list[str]:
+    """The features a model trains on, given the options."""
+    if options.drop_count_features:
+        return [f for f in ALL_FEATURES if f not in COUNT_FEATURES]
+    return list(ALL_FEATURES)
+
 
 @dataclass(frozen=True)
 class FeatureTable:
@@ -95,6 +118,9 @@ class FeatureTable:
     frame: pd.DataFrame
     features: list[str]
     location_columns: list[str]
+    # Columns left unfilled in `frame` because they must be filled per
+    # training fold (see fit_fill_values); empty when already filled.
+    fill_columns: list[str] = field(default_factory=list)
 
     @property
     def model_columns(self) -> list[str]:
@@ -230,9 +256,13 @@ def add_rest(df: pd.DataFrame) -> pd.DataFrame:
     return df
 
 
-def add_elo(df: pd.DataFrame) -> pd.DataFrame:
+def add_elo(df: pd.DataFrame, k: float = K, single_update: bool = False) -> pd.DataFrame:
     """Elo ratings: season-decayed, margin-scaled, and read as a snapshot at the
-    start of each date, so every match on a date sees the same pre-match ratings."""
+    start of each date, so every match on a date sees the same pre-match ratings.
+
+    Every match is in the table twice (once per team). The thesis code applied
+    the rating update on both rows, so each match moved both teams twice and the
+    real step size was 2*K. With single_update=True a match updates once."""
     elo: dict[str, float] = defaultdict(lambda: BASE_RATING)
     team_elo_list = [0.0] * len(df)
     opp_elo_list = [0.0] * len(df)
@@ -259,8 +289,10 @@ def add_elo(df: pd.DataFrame) -> pd.DataFrame:
             expected = 1 / (1 + 10 ** ((o_rating - t_rating) / 400))
             result = row["sets_won"] / (row["sets_won"] + row["sets_lost"])
             margin_factor = 1 + abs(row["set_margin"]) / (row["sets_played"] + 1e-6)
-            elo[team] += K * margin_factor * (result - expected)
-            elo[opp] += K * margin_factor * ((1 - result) - (1 - expected))
+            if single_update and team > opp:
+                continue  # the other team's row of this match does the update
+            elo[team] += k * margin_factor * (result - expected)
+            elo[opp] += k * margin_factor * ((1 - result) - (1 - expected))
 
     df["team_elo"] = team_elo_list
     df["opp_elo"] = opp_elo_list
@@ -397,7 +429,9 @@ def add_location_dummies(df: pd.DataFrame) -> tuple[pd.DataFrame, list[str]]:
 
 
 # --- assembling -------------------------------------------------------------
-def build_raw_features(matches: pd.DataFrame) -> tuple[pd.DataFrame, list[str]]:
+def build_raw_features(
+    matches: pd.DataFrame, options: FeatureOptions = FeatureOptions()
+) -> tuple[pd.DataFrame, list[str]]:
     """All feature groups, applied in the thesis order. Returns the table and the
     location column names. Nothing is dropped or filled yet."""
     df = matches.copy()
@@ -410,7 +444,7 @@ def build_raw_features(matches: pd.DataFrame) -> tuple[pd.DataFrame, list[str]]:
         df = add_home_away_winrates(df)
         df = add_recent_form(df)
         df = add_rest(df)
-        df = add_elo(df)
+        df = add_elo(df, k=options.elo_k, single_update=options.elo_single_update)
         df = add_strength_of_schedule(df)
         df = add_opponent_adjusted_hitting(df)
         df = add_head_to_head(df)
@@ -426,22 +460,46 @@ def build_raw_features(matches: pd.DataFrame) -> tuple[pd.DataFrame, list[str]]:
     return df, location_columns
 
 
-def finalize_features(df: pd.DataFrame) -> pd.DataFrame:
-    """Drop rows missing a core feature; fill the other gaps with the column median.
+def finalize_features(df: pd.DataFrame, fill_medians: bool = True) -> pd.DataFrame:
+    """Drop rows missing a core feature; optionally fill the other gaps with the
+    column median over ALL seasons.
 
-    Known weakness (fixed in a later step): the medians are computed over all
-    seasons, so a test season's values influence what fills earlier rows."""
+    Filling over all seasons is the thesis behavior and leaks: a test season's
+    values influence what fills earlier rows. With fill_medians=False the gaps
+    stay, to be filled per training fold with fit_fill_values/apply_fill_values."""
     df = df.replace([np.inf, -np.inf], np.nan)
     df = df.dropna(subset=CORE_FEATURES + ["win"])
-    for col in NEW_FEATURES:
-        df[col] = df[col].fillna(df[col].median())
+    if fill_medians:
+        for col in NEW_FEATURES:
+            df[col] = df[col].fillna(df[col].median())
     return df
 
 
-def build_features(matches: pd.DataFrame) -> FeatureTable:
+def fit_fill_values(train: pd.DataFrame, columns: list[str]) -> dict[str, float]:
+    """Medians of `columns` over the training rows only."""
+    medians = train[columns].replace([np.inf, -np.inf], np.nan).median()
+    empty = [c for c in columns if pd.isna(medians[c])]
+    if empty:
+        raise ValueError(f"no training values to compute a median for: {empty}")
+    return {c: float(medians[c]) for c in columns}
+
+
+def apply_fill_values(frame: pd.DataFrame, fill_values: dict[str, float]) -> pd.DataFrame:
+    """A copy of `frame` with gaps (and infinities) in the given columns filled."""
+    out = frame.copy()
+    for col, value in fill_values.items():
+        out[col] = out[col].replace([np.inf, -np.inf], np.nan).fillna(value)
+    return out
+
+
+def build_features(
+    matches: pd.DataFrame, options: FeatureOptions = FeatureOptions()
+) -> FeatureTable:
     """Clean matches -> feature table ready for modelling."""
-    raw, location_columns = build_raw_features(matches)
-    return FeatureTable(finalize_features(raw), list(ALL_FEATURES), location_columns)
+    raw, location_columns = build_raw_features(matches, options)
+    finalized = finalize_features(raw, fill_medians=not options.train_only_medians)
+    fill_columns = list(NEW_FEATURES) if options.train_only_medians else []
+    return FeatureTable(finalized, model_feature_names(options), location_columns, fill_columns)
 
 
 def main() -> None:
@@ -455,7 +513,7 @@ def main() -> None:
     if not manifest:
         raise SystemExit("no data found: run  python -m vbpredict.data  first")
     names = [f["filename"] for f in manifest["files"]]
-    table = build_features(clean_matches(load_matches(config.paths.raw_dir, names)))
+    table = build_features(clean_matches(load_matches(config.paths.raw_dir, names)), config.features)
     print(f"{len(table.frame):,} rows, {len(table.model_columns)} model columns")
 
 

@@ -48,3 +48,11 @@ model:
     reg_alpha: 0.1
     reg_lambda: 1.0
     early_stopping_rounds: 50
+
+features:
+  # Fixes to three weaknesses of the thesis feature code. Each one is switched
+  # on separately by `python -m vbpredict.experiments`, which reports its effect.
+  drop_count_features: true   # raw totals (kills, digs...) grow every year; use per-set rates instead
+  train_only_medians: true    # fill gaps with medians from training seasons only (no test leakage)
+  elo_single_update: true     # update Elo once per match, not once per row (thesis updated twice)
+  elo_k: 64                   # Elo step size; chosen on the two seasons before the first test season

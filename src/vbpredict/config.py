@@ -62,10 +62,22 @@ class ModelConfig:
 
 
 @dataclass(frozen=True)
+class FeatureOptions:
+    """Switches for the fixes to the thesis feature code. The dataclass defaults
+    reproduce the thesis exactly; config.yaml turns the fixes on."""
+
+    drop_count_features: bool = False  # leave out season-spanning raw totals (kills, digs...)
+    train_only_medians: bool = False  # fill gaps with medians from training seasons only
+    elo_single_update: bool = False  # update each match's Elo once, not once per row
+    elo_k: float = 32.0  # Elo step size
+
+
+@dataclass(frozen=True)
 class Config:
     data: DataConfig
     paths: PathsConfig
     model: ModelConfig = field(default_factory=ModelConfig)
+    features: FeatureOptions = field(default_factory=FeatureOptions)
 
 
 def _section(raw: dict[str, Any], name: str) -> dict[str, Any]:
@@ -128,7 +140,8 @@ def load_config(path: Path | str = DEFAULT_CONFIG_PATH) -> Config:
         artifacts_dir=root / _get(paths, "paths", "artifacts_dir", str),
     )
 
-    return Config(data=data_cfg, paths=paths_cfg, model=_load_model(raw.get("model")))
+    return Config(data=data_cfg, paths=paths_cfg, model=_load_model(raw.get("model")),
+                  features=_load_features(raw.get("features")))
 
 
 def _load_model(section: Any) -> ModelConfig:
@@ -159,3 +172,24 @@ def _load_model(section: Any) -> ModelConfig:
     if cfg.threshold_step <= 0:
         raise ConfigError("'model.threshold_step' must be positive")
     return cfg
+
+
+def _load_features(section: Any) -> FeatureOptions:
+    """The 'features' section is optional; anything missing keeps its default."""
+    if section is None:
+        return FeatureOptions()
+    if not isinstance(section, dict):
+        raise ConfigError("'features' must be a mapping")
+    values: dict[str, Any] = {}
+    for key in ("drop_count_features", "train_only_medians", "elo_single_update"):
+        if key in section:
+            values[key] = _get(section, "features", key, bool)
+    if "elo_k" in section:
+        k = section["elo_k"]
+        if isinstance(k, bool) or not isinstance(k, (int, float)) or k <= 0:
+            raise ConfigError(f"'features.elo_k' must be a positive number, got {k!r}")
+        values["elo_k"] = float(k)
+    unknown = set(section) - {"drop_count_features", "train_only_medians", "elo_single_update", "elo_k"}
+    if unknown:
+        raise ConfigError(f"unknown 'features' setting(s): {sorted(unknown)}")
+    return FeatureOptions(**values)
