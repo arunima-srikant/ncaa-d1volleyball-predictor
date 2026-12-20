@@ -2,3 +2,4 @@
 # More packages are added here as each module needs them.
 PyYAML==6.0.5
 pytest==9.2.0
+requests==2.34.2
