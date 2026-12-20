@@ -1,0 +1,14 @@
+# Python
+__pycache__/
+*.pyc
+*.egg-info/
+.pytest_cache/
+
+# Virtual environment
+.venv/
+
+# Downloaded source data (re-created by the download step; not stored in git)
+data/raw/
+
+# macOS
+.DS_Store

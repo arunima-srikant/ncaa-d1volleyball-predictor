@@ -1,0 +1,25 @@
+# Project settings. Everything tunable lives here instead of being scattered
+# through the code, so a reviewer can see (and change) it in one place.
+
+data:
+  # Where the match data comes from.
+  # Credit: Jeffrey R. Stevens, ncaavolleyballr (MIT license).
+  source_repo: JeffreyRStevens/ncaavolleyballr
+
+  # Branch, tag or commit to download from. "main" tracks the latest data.
+  # Every training run records the exact commit it used, so results stay
+  # traceable even though the data moves.
+  ref: main
+
+  # Folder inside the source repo that holds the CSV files.
+  folder: data-csv
+
+  # File name pattern. {year} is the season's START year (2025 = 2025-26).
+  filename_template: "wvb_teammatch_div1_{year}.csv"
+
+  first_season: 2020   # first season to use (2020 = the 2020-21 season)
+  last_season: null    # null = discover the newest available file automatically
+
+paths:
+  raw_dir: data/raw        # downloaded CSVs (git-ignored)
+  artifacts_dir: artifacts # trained models and metrics
