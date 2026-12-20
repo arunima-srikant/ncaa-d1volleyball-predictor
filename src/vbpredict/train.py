@@ -1,0 +1,294 @@
+"""Train and evaluate the two models: Logistic Regression and XGBoost.
+
+Seasons are labelled like "2022-2023" in the data and sorted as text, which is
+also chronological order.
+
+Evaluation is walk-forward by season. For each test season the models see only
+earlier seasons, split in time order:
+
+    train      = every season before the validation season
+    validation = the season right before the test season
+    test       = the season being predicted (never touched while fitting)
+
+The validation season is used for two things: XGBoost's early stopping (how
+many trees to build) and the decision threshold (the cut-off for "predict
+win"). Splitting by whole seasons keeps both sides of a match together and
+never lets the future leak into training, which the thesis's random 15%
+validation split did not guarantee.
+
+With six seasons (2020-2025) this gives four test seasons (2022-2025). The
+first season serves as training data only, so these numbers are not directly
+comparable to the thesis, which also tested on 2021.
+
+Run it:  python -m vbpredict.train
+"""
+
+from __future__ import annotations
+
+import json
+import platform
+from dataclasses import asdict, dataclass
+from datetime import datetime, timezone
+from pathlib import Path
+from typing import Any
+
+import joblib
+import numpy as np
+import pandas as pd
+import sklearn
+import xgboost
+from sklearn.linear_model import LogisticRegression
+from sklearn.metrics import brier_score_loss, log_loss, roc_auc_score
+from sklearn.pipeline import Pipeline
+from sklearn.preprocessing import StandardScaler
+from xgboost import XGBClassifier
+
+from vbpredict.config import Config, ModelConfig
+
+MODEL_NAMES = ("logreg", "xgboost")
+
+
+# --- splitting ----------------------------------------------------------------
+@dataclass(frozen=True)
+class Split:
+    """Which seasons play which role. `test` is None for the final model, whose
+    test season is the future."""
+
+    train: tuple[str, ...]
+    validation: str
+    test: str | None
+
+
+def walk_forward_splits(seasons: list[str]) -> list[Split]:
+    """One split per test season, starting at the third season."""
+    seasons = sorted(seasons)
+    if len(seasons) < 3:
+        raise ValueError("walk-forward needs at least 3 seasons (train, validation, test)")
+    return [
+        Split(train=tuple(seasons[: i - 1]), validation=seasons[i - 1], test=seasons[i])
+        for i in range(2, len(seasons))
+    ]
+
+
+def final_split(seasons: list[str]) -> Split:
+    """The split used for the model that goes into the app: the newest season
+    validates, everything before it trains, and the test season is the future."""
+    seasons = sorted(seasons)
+    if len(seasons) < 2:
+        raise ValueError("need at least 2 seasons (train, validation)")
+    return Split(train=tuple(seasons[:-1]), validation=seasons[-1], test=None)
+
+
+# --- models -------------------------------------------------------------------
+def build_logreg(cfg: ModelConfig) -> Pipeline:
+    """Scaling matters for Logistic Regression: features range from 0-1 rates
+    to Elo values around 1500."""
+    return Pipeline([
+        ("scaler", StandardScaler()),
+        ("clf", LogisticRegression(max_iter=cfg.logreg_max_iter)),
+    ])
+
+
+def build_xgboost(cfg: ModelConfig) -> XGBClassifier:
+    return XGBClassifier(**cfg.xgboost, eval_metric="logloss", random_state=cfg.seed)
+
+
+def fit_model(name: str, cfg: ModelConfig, x_train, y_train, x_val, y_val):
+    """Fit one model. Only XGBoost uses the validation data (early stopping)."""
+    if name == "logreg":
+        model = build_logreg(cfg)
+        model.fit(x_train, y_train)
+    elif name == "xgboost":
+        model = build_xgboost(cfg)
+        model.fit(x_train, y_train, eval_set=[(x_val, y_val)], verbose=False)
+    else:
+        raise ValueError(f"unknown model {name!r}; expected one of {MODEL_NAMES}")
+    return model
+
+
+def predict_win_probability(model, x) -> np.ndarray:
+    """Probability that the row's team wins."""
+    return model.predict_proba(x)[:, 1]
+
+
+# --- metrics ------------------------------------------------------------------
+def tune_threshold(p_val: np.ndarray, y_val: np.ndarray, cfg: ModelConfig) -> float:
+    """The cut-off in the configured range with the best accuracy on validation
+    data. Ties go to the lowest threshold."""
+    y_val = np.asarray(y_val)
+    candidates = np.arange(cfg.threshold_low, cfg.threshold_high + 1e-9, cfg.threshold_step)
+    best_t, best_acc = float(candidates[0]), -1.0
+    for t in candidates:
+        acc = float(((p_val >= t).astype(int) == y_val).mean())
+        if acc > best_acc:
+            best_t, best_acc = float(round(t, 4)), acc
+    return best_t
+
+
+def score(y_true, p, threshold: float) -> dict[str, float]:
+    """Headline metrics. AUC ranks teams, accuracy uses the threshold, and log
+    loss and Brier score judge the probabilities themselves (lower is better)."""
+    y_true = np.asarray(y_true)
+    p = np.asarray(p, dtype=float)
+    return {
+        "n": int(len(y_true)),
+        "roc_auc": float(roc_auc_score(y_true, p)),
+        "accuracy": float(((p >= threshold).astype(int) == y_true).mean()),
+        "log_loss": float(log_loss(y_true, p, labels=[0, 1])),
+        "brier": float(brier_score_loss(y_true, p)),
+    }
+
+
+# --- walk-forward evaluation --------------------------------------------------
+@dataclass
+class Evaluation:
+    folds: list[dict[str, Any]]  # per model, per test season
+    pooled: dict[str, dict[str, float]]  # per model, all test seasons together
+    predictions: pd.DataFrame  # out-of-fold probabilities, one row per test row
+
+
+def _rows(frame: pd.DataFrame, seasons) -> pd.DataFrame:
+    return frame[frame["season"].isin(list(seasons))]
+
+
+def evaluate_walk_forward(frame: pd.DataFrame, columns: list[str], cfg: ModelConfig) -> Evaluation:
+    """Train on the past, predict the next season, repeat."""
+    splits = walk_forward_splits(sorted(frame["season"].unique().tolist()))
+    folds: list[dict[str, Any]] = []
+    pieces: list[pd.DataFrame] = []
+
+    for split in splits:
+        train = _rows(frame, split.train)
+        val = _rows(frame, [split.validation])
+        test = _rows(frame, [split.test])
+        out = test[["match_key", "team", "season", "win"]].copy()
+
+        for name in MODEL_NAMES:
+            model = fit_model(name, cfg, train[columns], train["win"], val[columns], val["win"])
+            threshold = tune_threshold(
+                predict_win_probability(model, val[columns]), val["win"].to_numpy(), cfg
+            )
+            p_test = predict_win_probability(model, test[columns])
+            out[f"p_{name}"] = p_test
+            out[f"threshold_{name}"] = threshold
+
+            record: dict[str, Any] = {
+                "model": name, "test_season": split.test,
+                "validation_season": split.validation,
+                "train_seasons": list(split.train),
+                "threshold": threshold, **score(test["win"], p_test, threshold),
+            }
+            if name == "xgboost":
+                record["trees"] = int(model.best_iteration) + 1
+            folds.append(record)
+        pieces.append(out)
+
+    predictions = pd.concat(pieces, ignore_index=True)
+    pooled = {}
+    for name in MODEL_NAMES:
+        # Each fold's own threshold decides its own accuracy; pool the correct/incorrect calls.
+        correct = ((predictions[f"p_{name}"] >= predictions[f"threshold_{name}"]).astype(int)
+                   == predictions["win"])
+        metrics = score(predictions["win"], predictions[f"p_{name}"], 0.5)
+        metrics["accuracy"] = float(correct.mean())
+        pooled[name] = metrics
+    return Evaluation(folds=folds, pooled=pooled, predictions=predictions)
+
+
+# --- final model --------------------------------------------------------------
+def train_final_models(frame: pd.DataFrame, columns: list[str], cfg: ModelConfig) -> dict[str, Any]:
+    """Fit both models the way the app will use them: all seasons but the newest
+    train, the newest validates (early stopping and threshold)."""
+    split = final_split(sorted(frame["season"].unique().tolist()))
+    train, val = _rows(frame, split.train), _rows(frame, [split.validation])
+    result: dict[str, Any] = {"split": split, "models": {}, "thresholds": {}}
+    for name in MODEL_NAMES:
+        model = fit_model(name, cfg, train[columns], train["win"], val[columns], val["win"])
+        result["models"][name] = model
+        result["thresholds"][name] = tune_threshold(
+            predict_win_probability(model, val[columns]), val["win"].to_numpy(), cfg
+        )
+    return result
+
+
+# --- saving -------------------------------------------------------------------
+def save_artifacts(
+    out_dir: Path, final: dict[str, Any], evaluation: Evaluation, columns: list[str],
+    cfg: Config, data_info: dict[str, Any],
+) -> Path:
+    """Write models, out-of-fold predictions and a metrics file that records
+    exactly what produced them (data commit, settings, library versions)."""
+    out_dir = Path(out_dir)
+    (out_dir / "models").mkdir(parents=True, exist_ok=True)
+
+    joblib.dump(final["models"]["logreg"], out_dir / "models" / "logreg.joblib")
+    final["models"]["xgboost"].save_model(out_dir / "models" / "xgboost.json")
+    evaluation.predictions.to_csv(out_dir / "oof_predictions.csv", index=False)
+
+    split = final["split"]
+    report = {
+        "trained_at": datetime.now(timezone.utc).isoformat(timespec="seconds"),
+        "data": data_info,
+        "features": columns,
+        "final_models": {
+            "train_seasons": list(split.train),
+            "validation_season": split.validation,
+            "thresholds": final["thresholds"],
+            "xgboost_trees": int(final["models"]["xgboost"].best_iteration) + 1,
+        },
+        "walk_forward": {"folds": evaluation.folds, "pooled": evaluation.pooled},
+        "settings": asdict(cfg.model),
+        "versions": {
+            "python": platform.python_version(), "pandas": pd.__version__,
+            "numpy": np.__version__, "scikit-learn": sklearn.__version__,
+            "xgboost": xgboost.__version__,
+        },
+    }
+    path = out_dir / "metrics.json"
+    path.write_text(json.dumps(report, indent=2), encoding="utf-8")
+    return path
+
+
+def format_summary(evaluation: Evaluation) -> str:
+    lines = [f"{'model':8} {'test':>6} {'AUC':>7} {'acc':>7} {'logloss':>8} {'brier':>7}"]
+    for f in evaluation.folds:
+        lines.append(f"{f['model']:8} {f['test_season']:>6} {f['roc_auc']:7.4f} "
+                     f"{f['accuracy']:7.4f} {f['log_loss']:8.4f} {f['brier']:7.4f}")
+    for name, m in evaluation.pooled.items():
+        lines.append(f"{name:8} {'ALL':>6} {m['roc_auc']:7.4f} {m['accuracy']:7.4f} "
+                     f"{m['log_loss']:8.4f} {m['brier']:7.4f}")
+    return "\n".join(lines)
+
+
+def main() -> None:
+    from vbpredict.config import load_config
+    from vbpredict.data import read_manifest
+    from vbpredict.features import build_features
+    from vbpredict.prepare import clean_matches, load_matches
+
+    cfg = load_config()
+    manifest = read_manifest(cfg.paths.raw_dir)
+    if not manifest:
+        raise SystemExit("no data found: run  python -m vbpredict.data  first")
+
+    names = [f["filename"] for f in manifest["files"]]
+    table = build_features(clean_matches(load_matches(cfg.paths.raw_dir, names)))
+    columns = table.model_columns
+    print(f"{len(table.frame):,} rows, {len(columns)} model columns, "
+          f"seasons {sorted(table.frame['season'].unique().tolist())}")
+
+    evaluation = evaluate_walk_forward(table.frame, columns, cfg.model)
+    print(format_summary(evaluation))
+
+    final = train_final_models(table.frame, columns, cfg.model)
+    data_info = {
+        "source_repo": manifest["source_repo"], "ref": manifest["ref"],
+        "commit_sha": manifest["commit_sha"], "rows": int(len(table.frame)),
+        "files": {f["filename"]: f["sha256"] for f in manifest["files"]},
+    }
+    path = save_artifacts(cfg.paths.artifacts_dir, final, evaluation, columns, cfg, data_info)
+    print(f"saved models and metrics to {path.parent}")
+
+
+if __name__ == "__main__":
+    main()

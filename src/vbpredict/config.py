@@ -8,7 +8,7 @@ a clear message instead of causing a confusing error later.
 
 from __future__ import annotations
 
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 from pathlib import Path
 from typing import Any
 
@@ -42,10 +42,30 @@ class PathsConfig:
     artifacts_dir: Path
 
 
+def _default_xgboost_params() -> dict[str, Any]:
+    # The thesis settings. Early stopping picks the number of trees (<= n_estimators).
+    return {
+        "n_estimators": 2000, "max_depth": 6, "learning_rate": 0.01, "subsample": 0.8,
+        "colsample_bytree": 0.6, "min_child_weight": 5, "gamma": 1.0,
+        "reg_alpha": 0.1, "reg_lambda": 1.0, "early_stopping_rounds": 50,
+    }
+
+
+@dataclass(frozen=True)
+class ModelConfig:
+    seed: int = 42
+    threshold_low: float = 0.30  # decision threshold is searched in [low, high]
+    threshold_high: float = 0.70
+    threshold_step: float = 0.01
+    logreg_max_iter: int = 1000
+    xgboost: dict[str, Any] = field(default_factory=_default_xgboost_params)
+
+
 @dataclass(frozen=True)
 class Config:
     data: DataConfig
     paths: PathsConfig
+    model: ModelConfig = field(default_factory=ModelConfig)
 
 
 def _section(raw: dict[str, Any], name: str) -> dict[str, Any]:
@@ -108,4 +128,34 @@ def load_config(path: Path | str = DEFAULT_CONFIG_PATH) -> Config:
         artifacts_dir=root / _get(paths, "paths", "artifacts_dir", str),
     )
 
-    return Config(data=data_cfg, paths=paths_cfg)
+    return Config(data=data_cfg, paths=paths_cfg, model=_load_model(raw.get("model")))
+
+
+def _load_model(section: Any) -> ModelConfig:
+    """The 'model' section is optional; anything missing keeps its default."""
+    if section is None:
+        return ModelConfig()
+    if not isinstance(section, dict):
+        raise ConfigError("'model' must be a mapping")
+    defaults = ModelConfig()
+    values: dict[str, Any] = {}
+    for key, kind in [("seed", int), ("logreg_max_iter", int)]:
+        if key in section:
+            values[key] = _get(section, "model", key, kind)
+    for key in ("threshold_low", "threshold_high", "threshold_step"):
+        if key in section:
+            value = section[key]
+            if isinstance(value, bool) or not isinstance(value, (int, float)):
+                raise ConfigError(f"'model.{key}' must be a number, got {value!r}")
+            values[key] = float(value)
+    if "xgboost" in section:
+        xgb = section["xgboost"]
+        if not isinstance(xgb, dict):
+            raise ConfigError("'model.xgboost' must be a mapping of parameter names to values")
+        values["xgboost"] = {**defaults.xgboost, **xgb}
+    cfg = ModelConfig(**values)
+    if not 0 < cfg.threshold_low < cfg.threshold_high < 1:
+        raise ConfigError("'model' thresholds must satisfy 0 < threshold_low < threshold_high < 1")
+    if cfg.threshold_step <= 0:
+        raise ConfigError("'model.threshold_step' must be positive")
+    return cfg

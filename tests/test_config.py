@@ -93,3 +93,37 @@ def test_source_repo_must_be_owner_slash_name(tmp_path):
 def test_missing_file_is_a_clear_error(tmp_path):
     with pytest.raises(ConfigError, match="not found"):
         load_config(tmp_path / "nope.yaml")
+
+
+def test_model_section_is_optional_and_has_defaults(tmp_path):
+    from vbpredict.config import ModelConfig
+
+    base = (tmp_path / "base.yaml")
+    base.write_text(
+        "data: {source_repo: o/r, ref: main, folder: f, filename_template: '{year}.csv', "
+        "first_season: 2020, last_season: null}\npaths: {raw_dir: raw, artifacts_dir: art}\n"
+    )
+    assert load_config(base).model == ModelConfig()
+
+
+def test_model_xgboost_overrides_merge_with_defaults(tmp_path):
+    cfg_file = tmp_path / "c.yaml"
+    cfg_file.write_text(
+        "data: {source_repo: o/r, ref: main, folder: f, filename_template: '{year}.csv', "
+        "first_season: 2020, last_season: null}\npaths: {raw_dir: raw, artifacts_dir: art}\n"
+        "model: {seed: 7, xgboost: {max_depth: 3}}\n"
+    )
+    model = load_config(cfg_file).model
+    assert model.seed == 7 and model.xgboost["max_depth"] == 3
+    assert model.xgboost["n_estimators"] == 2000  # default kept
+
+
+def test_bad_threshold_range_is_rejected(tmp_path):
+    cfg_file = tmp_path / "c.yaml"
+    cfg_file.write_text(
+        "data: {source_repo: o/r, ref: main, folder: f, filename_template: '{year}.csv', "
+        "first_season: 2020, last_season: null}\npaths: {raw_dir: raw, artifacts_dir: art}\n"
+        "model: {threshold_low: 0.8, threshold_high: 0.4}\n"
+    )
+    with pytest.raises(ConfigError):
+        load_config(cfg_file)
