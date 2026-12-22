@@ -38,6 +38,13 @@ def test_predict_returns_both_models(client, predictor):  # noqa: F811
     assert body["models"]["logreg"]["win_probability"] == pytest.approx(direct)
 
 
+def test_predict_reports_head_to_head(client, predictor):  # noqa: F811
+    a, b = predictor.teams[0], predictor.teams[4]
+    h = client.post("/predict", json={"team": a, "opponent": b}).json()["head_to_head"]
+    assert h == predictor.head_to_head(a, b)
+    assert h["games"] == h["team_wins"] + h["opponent_wins"]
+
+
 def test_location_defaults_to_home(client, predictor):  # noqa: F811
     a, b = predictor.teams[0], predictor.teams[4]
     body = client.post("/predict", json={"team": a, "opponent": b}).json()

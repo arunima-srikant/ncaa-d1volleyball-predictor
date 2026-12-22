@@ -45,11 +45,19 @@ class ModelResult(BaseModel):
     opponent_view: float
 
 
+class HeadToHead(BaseModel):
+    games: int = Field(description="Matches between the two teams in the data")
+    team_wins: int
+    opponent_wins: int
+    since: str = Field(description="First season in the data, e.g. 2020-2021")
+
+
 class PredictResponse(BaseModel):
     team: str
     opponent: str
     location: str
     season_context: str = Field(description="The season the ratings are set up for")
+    head_to_head: HeadToHead
     models: dict[str, ModelResult]
 
 
@@ -114,6 +122,7 @@ def create_app(predictor: Predictor | None = None) -> FastAPI:
         return PredictResponse(
             team=request.team, opponent=request.opponent, location=request.location,
             season_context=(p.report.get("serving") or {}).get("state_season", ""),
+            head_to_head=HeadToHead(**p.head_to_head(request.team, request.opponent)),
             models={m: ModelResult(win_probability=r.win_probability, favorite=r.favorite,
                                    team_view=r.team_view, opponent_view=r.opponent_view)
                     for m, r in results.items()},

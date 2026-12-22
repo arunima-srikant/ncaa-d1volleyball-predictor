@@ -111,6 +111,14 @@ class Predictor:
             raise ValueError(f"features without a value: {list(row.columns[row.isna().any()])}")
         return row
 
+    def head_to_head(self, team: str, opponent: str) -> dict:
+        """How often the two teams have met in the data, and who won."""
+        self._check_team(team)
+        self._check_team(opponent)
+        wins, games = self._h2h.get((team, opponent), (0, 0))
+        return {"games": games, "team_wins": wins, "opponent_wins": games - wins,
+                "since": self.report["final_models"]["train_seasons"][0]}
+
     def predict(self, team: str, opponent: str, location: str = "Home",
                 model: str = "logreg", rest_diff: float = 0.0) -> Prediction:
         if model not in self.models:

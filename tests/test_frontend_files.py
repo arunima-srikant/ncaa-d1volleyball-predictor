@@ -30,3 +30,8 @@ def test_api_allows_the_pages_origin_the_site_is_served_from():
     pages_origin = "https://arunima-srikant.github.io"
     assert pages_origin in DEFAULT_CORS_ORIGINS
     assert pages_origin in (ROOT / "render.yaml").read_text()
+
+
+def test_front_end_shows_the_head_to_head_record():
+    js = (DOCS / "app.js").read_text()
+    assert "head_to_head" in js and 'id="h2h"' in (DOCS / "index.html").read_text()

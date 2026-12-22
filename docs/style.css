@@ -116,6 +116,7 @@ a:focus-visible, button:focus-visible, input:focus-visible { outline: 3px solid 
 
 .readout { margin: 0.9rem 0 0; min-height: 3em; color: var(--on-board); }
 .readout .other { color: var(--on-board-muted); }
+.history { margin: 0.25rem 0 0; color: var(--on-board-muted); font-size: 0.9375rem; max-width: 70ch; }
 
 /* ---- controls ---- */
 .controls { display: flex; flex-wrap: wrap; gap: 1rem 2rem; margin-top: 1.25rem; padding-top: 1.25rem; border-top: 1px solid #3b4551; }

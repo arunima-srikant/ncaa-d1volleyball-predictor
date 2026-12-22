@@ -15,7 +15,7 @@ const TOSS_UP_MARGIN = 0.03; // within 3 points of 50%: too close to call
 const $ = (id) => document.getElementById(id);
 const el = { a: $("team-a"), b: $("team-b"), ledA: $("led-a"), ledB: $("led-b"),
   flagA: $("flag-a"), flagB: $("flag-b"), fillA: $("fill-a"), fillB: $("fill-b"),
-  readout: $("readout"), status: $("status"), swap: $("swap"),
+  readout: $("readout"), h2h: $("h2h"), status: $("status"), swap: $("swap"),
   venueHome: $("venue-home"), venueAway: $("venue-away"), list: $("team-list") };
 
 const state = { teams: [], requestId: 0, last: null, timer: null };
@@ -93,14 +93,23 @@ function setStatus(text, { error = false, retry = null } = {}) {
 }
 
 // ---------- team inputs ----------
+// "Penn State" and "Penn St." should find the same team.
+function norm(text) {
+  return text.trim().toLowerCase().replace(/\bstate\b/g, "st.").replace(/\bsaint\b/g, "st.").replace(/\s+/g, " ");
+}
 function canonicalTeam(text) {
-  const t = text.trim().toLowerCase();
-  return state.teams.find((name) => name.toLowerCase() === t) || null;
+  const t = norm(text);
+  return state.teams.find((name) => norm(name) === t) || null;
 }
 function suggestions(text) {
-  const t = text.trim().toLowerCase();
+  const t = norm(text);
   if (!t) return [];
-  return state.teams.filter((n) => n.toLowerCase().includes(t)).slice(0, 3);
+  return state.teams.filter((n) => norm(n).includes(t)).slice(0, 3);
+}
+// Replace what was typed with the official spelling once it is recognised.
+function tidy(input) {
+  const team = canonicalTeam(input.value);
+  if (team) input.value = team;
 }
 function updateVenueLabels() {
   const a = canonicalTeam(el.a.value) || "First team";
@@ -128,11 +137,20 @@ function validate() {
   return { a, b, problem };
 }
 
+function clearResult() {
+  state.last = null;
+  state.requestId++; // any answer still on its way is out of date
+  clearTimeout(state.timer);
+  idle();
+  el.readout.textContent = "";
+}
+
 async function predict() {
+  tidy(el.a); tidy(el.b);
   updateVenueLabels();
   const { a, b, problem } = validate();
-  if (problem) { setStatus(problem, { error: true }); return; }
-  if (!a || !b) { setStatus("Choose both teams to see the odds."); return; }
+  if (problem) { clearResult(); setStatus(problem, { error: true }); return; }
+  if (!a || !b) { clearResult(); setStatus("Choose both teams to see the odds."); return; }
 
   const id = ++state.requestId;
   clearTimeout(state.timer);
@@ -189,9 +207,22 @@ function render() {
   second.className = "other";
   second.textContent = " " + line(other, q) + ".";
   el.readout.append(main, second);
+  el.h2h.textContent = headToHeadText(d);
+}
+
+function headToHeadText(d) {
+  const h = d.head_to_head;
+  const since = seasonLabel(h.since);
+  if (h.games === 0) {
+    return `${d.team} and ${d.opponent} haven't played each other since ${since}, so this prediction comes from each team's rating and recent form alone.`;
+  }
+  const times = h.games === 1 ? "once" : `${h.games} times`;
+  return `${d.team} and ${d.opponent} have played ${times} since ${since} (${d.team} ${h.team_wins}, ${d.opponent} ${h.opponent_wins}). The models give that record very little weight.`;
 }
 
 function idle() {
+  el.h2h.textContent = "";
+  el.flagA.textContent = el.flagB.textContent = "";
   drawLed(el.ledA, null);
   drawLed(el.ledB, null);
   el.fillA.style.width = el.fillB.style.width = "0";
@@ -248,12 +279,19 @@ async function start() {
 let typing = null;
 function onTeamInput() {
   clearTimeout(typing);
-  typing = setTimeout(() => { if (canonicalTeam(el.a.value) && canonicalTeam(el.b.value)) predict(); else { updateVenueLabels(); validate(); } }, 250);
+  clearResult(); // the old result no longer matches what is typed
+  setStatus("");
+  typing = setTimeout(() => {
+    if (canonicalTeam(el.a.value) && canonicalTeam(el.b.value)) predict(); else updateVenueLabels();
+  }, 250);
 }
 el.a.addEventListener("input", onTeamInput);
 el.b.addEventListener("input", onTeamInput);
 for (const input of [el.a, el.b]) {
-  input.addEventListener("blur", () => { updateVenueLabels(); const v = validate(); if (v.problem) setStatus(v.problem, { error: true }); });
+  input.addEventListener("blur", () => {
+    clearTimeout(typing);
+    if (input.value.trim() !== "") predict();
+  });
   input.addEventListener("keydown", (e) => { if (e.key === "Enter") { clearTimeout(typing); predict(); } });
 }
 el.swap.addEventListener("click", () => {

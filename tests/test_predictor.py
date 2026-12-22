@@ -95,3 +95,23 @@ def test_missing_artifacts_give_a_helpful_error(tmp_path):
 def test_to_dict_has_everything_the_api_will_need(predictor):
     d = predictor.predict(predictor.teams[0], predictor.teams[1]).to_dict()
     assert {"team", "opponent", "location", "model", "win_probability", "favorite"} <= set(d)
+
+
+def test_head_to_head_counts_match_the_table(predictor):
+    h2h = predictor.state.index  # any pair with history
+    table = predictor._h2h
+    (a, b), (wins, games) = next((k, v) for k, v in table.items()
+                                 if k[0] in h2h and k[1] in h2h and v[1] >= 1)
+    r = predictor.head_to_head(a, b)
+    assert (r["games"], r["team_wins"], r["opponent_wins"]) == (games, wins, games - wins)
+    back = predictor.head_to_head(b, a)  # same meetings seen from the other side
+    assert (back["games"], back["team_wins"]) == (games, games - wins)
+    assert r["since"] == predictor.report["final_models"]["train_seasons"][0]
+
+
+def test_head_to_head_is_zero_for_teams_that_never_met(predictor):
+    teams = predictor.teams
+    never = next(((x, y) for x in teams for y in teams
+                  if x != y and (x, y) not in predictor._h2h), None)
+    if never:  # the small fixture may have every pair
+        assert predictor.head_to_head(*never)["games"] == 0
