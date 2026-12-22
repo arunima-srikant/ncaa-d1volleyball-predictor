@@ -1,6 +1,7 @@
 # What the deployed API needs, with the same exact versions as requirements.txt
 # (a test checks they agree). Training, testing and data-download packages are
-# left out to keep the container small.
+# left out to keep the container small. xgboost-cpu is the same library as
+# xgboost without the GPU libraries (about 250 MB smaller on Linux).
 fastapi==0.168.4
 joblib==1.6.0
 numpy==2.5.5
@@ -8,4 +9,4 @@ pandas==3.1.2
 PyYAML==6.0.5
 scikit-learn==1.10.0
 uvicorn==0.58.0
-xgboost==3.4.1
+xgboost-cpu==3.4.1

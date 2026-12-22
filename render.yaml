@@ -1,0 +1,14 @@
+# Render Blueprint: describes the web service so it can be created from this repo.
+# In Render: New + > Blueprint > pick this repository.
+services:
+  - type: web
+    name: ncaa-d1volleyball-predictor
+    runtime: docker
+    plan: free
+    dockerfilePath: ./Dockerfile
+    healthCheckPath: /health
+    autoDeploy: true
+    envVars:
+      # Only the GitHub Pages front end may call the API from a browser.
+      - key: VBPREDICT_CORS_ORIGINS
+        value: https://arunima-srikant.github.io

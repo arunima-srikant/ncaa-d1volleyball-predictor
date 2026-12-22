@@ -1,0 +1,13 @@
+# Keep the build context small: only src/, model/ and requirements-serve.txt are needed.
+.git
+.github
+.venv
+.pytest_cache
+__pycache__
+*.pyc
+*.egg-info
+.DS_Store
+data
+artifacts
+tests
+*.zip

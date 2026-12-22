@@ -118,7 +118,9 @@ def test_serving_requirements_agree_with_the_full_pins():
 
     def pins(name):
         lines = (Path(__file__).parents[1] / name).read_text().splitlines()
-        return {k.lower(): v for k, v in (l.split("==") for l in lines if l and not l.startswith("#"))}
+        # xgboost-cpu is the same library as xgboost, minus the GPU extras
+        return {k.lower().replace("-cpu", ""): v
+                for k, v in (l.split("==") for l in lines if l and not l.startswith("#"))}
 
     full, serve = pins("requirements.txt"), pins("requirements-serve.txt")
     assert serve
