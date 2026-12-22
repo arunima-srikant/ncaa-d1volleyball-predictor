@@ -1,0 +1,290 @@
+{
+  "trained_at": "2026-12-22T04:28:27+00:00",
+  "data": {
+    "source_repo": "JeffreyRStevens/ncaavolleyballr",
+    "ref": "main",
+    "commit_sha": "6d4663625659c84b3ac480a7cd5bfb6056a42d7d",
+    "rows": 52824,
+    "files": {
+      "wvb_teammatch_div1_2020.csv": "f870247be9a7f1102f15bda54e5ba2b586b4937fbc66c9c7593b2225fb49fd7a",
+      "wvb_teammatch_div1_2021.csv": "a9ade084ba0ce2950f01578743cc7e71c629c00355e4b7deee71dedd49cf2aca",
+      "wvb_teammatch_div1_2022.csv": "2dd2c940121bfe3bf662e4f49f7d0fb5690ed8b53ddc8e0e54789fc33ffea193",
+      "wvb_teammatch_div1_2023.csv": "61dafbeb34371db1b2a01942d5b176004219735143660275f6d93843e5870926",
+      "wvb_teammatch_div1_2024.csv": "933253d5b166ab2fa42d83339dbc3bf8d2b7dcb99d8258b745c46817e1000122",
+      "wvb_teammatch_div1_2025.csv": "dba0ab502062026a41b9fd33a557b1c65248eebe2e814dab73d19f37ccd8aac9"
+    }
+  },
+  "features": [
+    "cum_hit_pct_prev",
+    "opp_cum_hit_pct_prev",
+    "hit_pct_diff",
+    "team_elo",
+    "opp_elo",
+    "elo_diff",
+    "form5_diff",
+    "last5_win_rate",
+    "opp_last5_win_rate",
+    "rest_diff",
+    "sos",
+    "opp_sos",
+    "sos_diff",
+    "cum_set_win_rate",
+    "opp_cum_set_win_rate",
+    "set_win_rate_diff",
+    "cum_avg_set_margin",
+    "opp_cum_avg_set_margin",
+    "set_margin_diff",
+    "team_home_winrate",
+    "team_away_winrate",
+    "opp_home_winrate",
+    "opp_away_winrate",
+    "adj_hit_pct",
+    "adj_hit_pct_diff",
+    "ewa_win_rate",
+    "opp_ewa_win_rate",
+    "ewa_form_diff",
+    "h2h_win_rate",
+    "opp_h2h_win_rate",
+    "h2h_win_rate_diff",
+    "season_win_rate",
+    "opp_season_win_rate",
+    "season_win_rate_diff",
+    "set_margin_std",
+    "opp_set_margin_std",
+    "consistency_diff",
+    "cum_win_rate",
+    "opp_cum_win_rate",
+    "cum_win_rate_diff",
+    "kills_per_set",
+    "opp_kills_per_set",
+    "kills_per_set_diff",
+    "errors_per_set",
+    "opp_errors_per_set",
+    "errors_per_set_diff",
+    "aces_per_set",
+    "opp_aces_per_set",
+    "aces_per_set_diff",
+    "assists_per_set",
+    "opp_assists_per_set",
+    "assists_per_set_diff",
+    "digs_per_set",
+    "opp_digs_per_set",
+    "digs_per_set_diff",
+    "rolling_hit_pct",
+    "opp_rolling_hit_pct",
+    "rolling_hit_pct_diff",
+    "streak",
+    "opp_streak",
+    "streak_diff",
+    "last3_win_rate",
+    "opp_last3_win_rate",
+    "form3_diff",
+    "last10_win_rate",
+    "opp_last10_win_rate",
+    "form10_diff",
+    "conf_avg_elo",
+    "elo_vs_conf",
+    "game_num",
+    "loc_Home",
+    "loc_Neutral"
+  ],
+  "final_models": {
+    "train_seasons": [
+      "2020-2021",
+      "2021-2022",
+      "2022-2023",
+      "2023-2024",
+      "2024-2025"
+    ],
+    "validation_season": "2025-2026",
+    "thresholds": {
+      "logreg": 0.48,
+      "xgboost": 0.5
+    },
+    "xgboost_trees": 791
+  },
+  "feature_options": {
+    "drop_count_features": true,
+    "train_only_medians": true,
+    "elo_single_update": true,
+    "elo_k": 64.0
+  },
+  "serving": {
+    "state_season": "2026-2027",
+    "teams": 314
+  },
+  "walk_forward": {
+    "folds": [
+      {
+        "model": "logreg",
+        "test_season": "2022-2023",
+        "validation_season": "2021-2022",
+        "train_seasons": [
+          "2020-2021"
+        ],
+        "threshold": 0.49,
+        "n": 10008,
+        "roc_auc": 0.8258530266114845,
+        "accuracy": 0.7416067146282974,
+        "log_loss": 0.5105632260714766,
+        "brier": 0.17054220200357398
+      },
+      {
+        "model": "xgboost",
+        "test_season": "2022-2023",
+        "validation_season": "2021-2022",
+        "train_seasons": [
+          "2020-2021"
+        ],
+        "threshold": 0.49,
+        "n": 10008,
+        "roc_auc": 0.8216632728988673,
+        "accuracy": 0.7411071143085531,
+        "log_loss": 0.5175467030962567,
+        "brier": 0.17280691464942283,
+        "trees": 491
+      },
+      {
+        "model": "logreg",
+        "test_season": "2023-2024",
+        "validation_season": "2022-2023",
+        "train_seasons": [
+          "2020-2021",
+          "2021-2022"
+        ],
+        "threshold": 0.51,
+        "n": 10016,
+        "roc_auc": 0.8633802928094602,
+        "accuracy": 0.7759584664536742,
+        "log_loss": 0.45809295751173795,
+        "brier": 0.1507267303216714
+      },
+      {
+        "model": "xgboost",
+        "test_season": "2023-2024",
+        "validation_season": "2022-2023",
+        "train_seasons": [
+          "2020-2021",
+          "2021-2022"
+        ],
+        "threshold": 0.51,
+        "n": 10016,
+        "roc_auc": 0.8588249017227387,
+        "accuracy": 0.772064696485623,
+        "log_loss": 0.46646749780079455,
+        "brier": 0.1533095000333598,
+        "trees": 517
+      },
+      {
+        "model": "logreg",
+        "test_season": "2024-2025",
+        "validation_season": "2023-2024",
+        "train_seasons": [
+          "2020-2021",
+          "2021-2022",
+          "2022-2023"
+        ],
+        "threshold": 0.46,
+        "n": 10000,
+        "roc_auc": 0.86288544,
+        "accuracy": 0.7802,
+        "log_loss": 0.46017183973928805,
+        "brier": 0.15080821754375875
+      },
+      {
+        "model": "xgboost",
+        "test_season": "2024-2025",
+        "validation_season": "2023-2024",
+        "train_seasons": [
+          "2020-2021",
+          "2021-2022",
+          "2022-2023"
+        ],
+        "threshold": 0.47,
+        "n": 10000,
+        "roc_auc": 0.85961202,
+        "accuracy": 0.7752,
+        "log_loss": 0.46542572929583714,
+        "brier": 0.15273418186279697,
+        "trees": 608
+      },
+      {
+        "model": "logreg",
+        "test_season": "2025-2026",
+        "validation_season": "2024-2025",
+        "train_seasons": [
+          "2020-2021",
+          "2021-2022",
+          "2022-2023",
+          "2023-2024"
+        ],
+        "threshold": 0.49,
+        "n": 8698,
+        "roc_auc": 0.859544784255687,
+        "accuracy": 0.771096803862957,
+        "log_loss": 0.46348300332456416,
+        "brier": 0.15300359174936434
+      },
+      {
+        "model": "xgboost",
+        "test_season": "2025-2026",
+        "validation_season": "2024-2025",
+        "train_seasons": [
+          "2020-2021",
+          "2021-2022",
+          "2022-2023",
+          "2023-2024"
+        ],
+        "threshold": 0.52,
+        "n": 8698,
+        "roc_auc": 0.8584304127975123,
+        "accuracy": 0.7708668659461946,
+        "log_loss": 0.46550291467596105,
+        "brier": 0.15353109612647806,
+        "trees": 670
+      }
+    ],
+    "pooled": {
+      "logreg": {
+        "n": 38722,
+        "roc_auc": 0.8531362502754816,
+        "accuracy": 0.7670833118124064,
+        "log_loss": 0.47340192627629885,
+        "brier": 0.1563806803632867
+      },
+      "xgboost": {
+        "n": 38722,
+        "roc_auc": 0.8497071953004692,
+        "accuracy": 0.7646041010278395,
+        "log_loss": 0.47918360382650627,
+        "brier": 0.15824995730803243
+      }
+    }
+  },
+  "settings": {
+    "seed": 42,
+    "threshold_low": 0.3,
+    "threshold_high": 0.7,
+    "threshold_step": 0.01,
+    "logreg_max_iter": 1000,
+    "xgboost": {
+      "n_estimators": 2000,
+      "max_depth": 6,
+      "learning_rate": 0.01,
+      "subsample": 0.8,
+      "colsample_bytree": 0.6,
+      "min_child_weight": 5,
+      "gamma": 1.0,
+      "reg_alpha": 0.1,
+      "reg_lambda": 1.0,
+      "early_stopping_rounds": 50
+    }
+  },
+  "versions": {
+    "python": "3.14.7",
+    "pandas": "3.1.2",
+    "numpy": "2.5.5",
+    "scikit-learn": "1.10.0",
+    "xgboost": "3.4.1"
+  }
+}

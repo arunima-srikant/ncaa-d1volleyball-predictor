@@ -58,7 +58,8 @@ class Prediction:
 
 
 class Predictor:
-    def __init__(self, models, columns, fill_values, state, h2h, report):
+    def __init__(self, models, columns, fill_values, state, h2h, report, source_dir=None):
+        self.source_dir = source_dir  # where the artifacts were loaded from
         self.models = models
         self.columns = columns
         self.location_columns = [c for c in columns if c.startswith("loc_")]
@@ -86,6 +87,7 @@ class Predictor:
             state=pd.read_csv(art / "team_state.csv", index_col="team"),
             h2h=pd.read_csv(art / "h2h.csv"),
             report=report,
+            source_dir=art,
         )
 
     @property

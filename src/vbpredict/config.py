@@ -40,6 +40,7 @@ class DataConfig:
 class PathsConfig:
     raw_dir: Path
     artifacts_dir: Path
+    model_dir: Path | None = None  # committed bundle that the API serves
 
 
 def _default_xgboost_params() -> dict[str, Any]:
@@ -138,6 +139,7 @@ def load_config(path: Path | str = DEFAULT_CONFIG_PATH) -> Config:
     paths_cfg = PathsConfig(
         raw_dir=root / _get(paths, "paths", "raw_dir", str),
         artifacts_dir=root / _get(paths, "paths", "artifacts_dir", str),
+        model_dir=root / (_get(paths, "paths", "model_dir", str) if "model_dir" in paths else "model"),
     )
 
     return Config(data=data_cfg, paths=paths_cfg, model=_load_model(raw.get("model")),
