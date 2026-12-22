@@ -1,0 +1,112 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>NCAA volleyball match predictor</title>
+  <meta name="description" content="Pick two NCAA Division I women's volleyball teams and see each side's chance of winning, from models trained on every match since 2020-21.">
+  <link rel="icon" href="data:,">
+  <link rel="stylesheet" href="style.css">
+</head>
+<body>
+  <header class="intro">
+    <h1>NCAA volleyball match predictor</h1>
+    <p>Pick two Division I women's teams to see each side's chance of winning. The models learned from every match since the 2020&ndash;21 season.</p>
+  </header>
+
+  <main>
+    <section class="board" aria-labelledby="board-title">
+      <h2 id="board-title" class="visually-hidden">Win probability scoreboard</h2>
+
+      <div class="matchup">
+        <div class="side side-a">
+          <label class="name-label" for="team-a">First team</label>
+          <input id="team-a" class="team-input" list="team-list" autocomplete="off" spellcheck="false" placeholder="Choose a team">
+          <div class="led" id="led-a" role="img" aria-hidden="true"></div>
+          <p class="flag" id="flag-a"></p>
+        </div>
+
+        <div class="middle">
+          <span class="versus">vs</span>
+          <button type="button" class="swap" id="swap" aria-label="Swap the two teams" title="Swap the two teams">
+            <svg viewBox="0 0 24 24" width="20" height="20" aria-hidden="true"><path d="M7 4 3 8l4 4M3 8h14M17 20l4-4-4-4M21 16H7" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg>
+          </button>
+        </div>
+
+        <div class="side side-b">
+          <label class="name-label" for="team-b">Second team</label>
+          <input id="team-b" class="team-input" list="team-list" autocomplete="off" spellcheck="false" placeholder="Choose a team">
+          <div class="led" id="led-b" role="img" aria-hidden="true"></div>
+          <p class="flag" id="flag-b"></p>
+        </div>
+      </div>
+
+      <div class="track" id="track" aria-hidden="true">
+        <div class="fill fill-a" id="fill-a"></div>
+        <div class="fill fill-b" id="fill-b"></div>
+        <div class="net"></div>
+      </div>
+
+      <p class="readout" id="readout" aria-live="polite"></p>
+
+      <div class="controls">
+        <fieldset class="segmented" id="venue">
+          <legend>Where is the match played?</legend>
+          <label><input type="radio" name="venue" value="home" checked><span id="venue-home">First team at home</span></label>
+          <label><input type="radio" name="venue" value="neutral"><span>Neutral site</span></label>
+          <label><input type="radio" name="venue" value="away"><span id="venue-away">Second team at home</span></label>
+        </fieldset>
+
+        <fieldset class="segmented" id="model">
+          <legend>Model</legend>
+          <label><input type="radio" name="model" value="logreg" checked><span>Logistic regression</span></label>
+          <label><input type="radio" name="model" value="xgboost"><span>XGBoost</span></label>
+        </fieldset>
+      </div>
+
+      <p class="status" id="status" role="status" aria-live="polite"></p>
+      <datalist id="team-list"></datalist>
+    </section>
+
+    <section class="prose" aria-labelledby="how-title">
+      <h2 id="how-title">How it works</h2>
+      <ol>
+        <li><strong>Match results.</strong> Every Division I match from 2020&ndash;21 onward comes from the open <a href="https://github.com/JeffreyRStevens/ncaavolleyballr">ncaavolleyballr</a> data.</li>
+        <li><strong>Team strength.</strong> Each team has an Elo rating that moves after every match, more for a lopsided result. Recent form, hitting percentage, head-to-head record and other numbers add up to <span id="n-features">72</span> inputs.</li>
+        <li><strong>Two models.</strong> Logistic regression and XGBoost each turn those inputs into a win probability. Switch between them above.</li>
+        <li><strong>Both sides of the net.</strong> The model answers from each team's point of view and the two answers are averaged, so swapping the teams always gives the mirror result.</li>
+      </ol>
+    </section>
+
+    <section class="prose" aria-labelledby="facts-title">
+      <h2 id="facts-title">How well it works</h2>
+      <p>To test the models, each season from 2022&ndash;23 on was predicted using only the seasons before it. These scores come from those held-out seasons.</p>
+      <div class="table-wrap">
+        <table id="scores">
+          <caption class="visually-hidden">Scores on held-out seasons</caption>
+          <thead>
+            <tr><th scope="col">Model</th><th scope="col">Matches</th><th scope="col">Correct</th><th scope="col">ROC-AUC</th><th scope="col">Log loss</th><th scope="col">Brier score</th></tr>
+          </thead>
+          <tbody><tr><td colspan="6">Loading the scores&hellip;</td></tr></tbody>
+        </table>
+      </div>
+      <p class="note">Correct is how often the favored team won. ROC-AUC measures how well a model ranks winners above losers (1 is perfect, 0.5 is a coin flip). Log loss and Brier score judge the probabilities themselves, and lower is better.</p>
+      <dl class="facts" id="facts"></dl>
+    </section>
+
+    <section class="prose" aria-labelledby="limits-title">
+      <h2 id="limits-title">What it can't know</h2>
+      <p>Ratings come from match results alone. Roster changes, transfers and injuries are not in the data, so a team that changed a lot over the offseason can be rated too high or too low, especially early in a season.</p>
+      <p>The ratings are set to the start of the 2026&ndash;27 season. Like every past offseason in the training data, they shrink a quarter of the way back toward average. Rest days are assumed equal, and a head-to-head record counts only if the teams met since 2020.</p>
+      <p>A 70% favorite still loses about three times in ten. Treat the numbers as odds.</p>
+    </section>
+  </main>
+
+  <footer>
+    <p>Built by <a href="https://github.com/arunima-srikant">Arunima Srikant</a>. Code and tests are on <a href="https://github.com/arunima-srikant/ncaa-d1volleyball-predictor">GitHub</a>, and the prediction API has its own <a id="api-docs" href="https://ncaa-d1volleyball-predictor.onrender.com/docs">interactive docs</a>.</p>
+    <p>Match data: <a href="https://github.com/JeffreyRStevens/ncaavolleyballr">ncaavolleyballr</a> by Jeffrey R. Stevens, MIT license.</p>
+  </footer>
+
+  <script src="app.js"></script>
+</body>
+</html>

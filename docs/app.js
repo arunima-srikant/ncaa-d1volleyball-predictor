@@ -1,0 +1,268 @@
+"use strict";
+
+// Where the prediction API lives. For local testing, the address can be
+// overridden with ?api=http://127.0.0.1:8000 (only honoured on localhost).
+const DEFAULT_API = "https://ncaa-d1volleyball-predictor.onrender.com";
+const LOCAL = ["localhost", "127.0.0.1"].includes(location.hostname);
+const API = (LOCAL && new URLSearchParams(location.search).get("api")) || DEFAULT_API;
+
+const MODEL_NAMES = { logreg: "Logistic regression", xgboost: "XGBoost" };
+const VENUE_TO_API = { home: "Home", neutral: "Neutral", away: "Away" };
+const WAKE_NOTICE_AFTER_MS = 4000;
+const REQUEST_TIMEOUT_MS = 90000;
+const TOSS_UP_MARGIN = 0.03; // within 3 points of 50%: too close to call
+
+const $ = (id) => document.getElementById(id);
+const el = { a: $("team-a"), b: $("team-b"), ledA: $("led-a"), ledB: $("led-b"),
+  flagA: $("flag-a"), flagB: $("flag-b"), fillA: $("fill-a"), fillB: $("fill-b"),
+  readout: $("readout"), status: $("status"), swap: $("swap"),
+  venueHome: $("venue-home"), venueAway: $("venue-away"), list: $("team-list") };
+
+const state = { teams: [], requestId: 0, last: null, timer: null };
+
+// ---------- seven-segment digits ----------
+// Each digit is drawn from seven hexagonal segments (a to g). Unlit segments
+// stay faintly visible, like a real LED board.
+const SEGMENTS = {
+  a: "8,4 12,0 28,0 32,4 28,8 12,8",
+  b: "34,6 38,10 38,30 34,34 30,30 30,10",
+  c: "34,38 38,42 38,62 34,66 30,62 30,42",
+  d: "8,68 12,64 28,64 32,68 28,72 12,72",
+  e: "6,38 10,42 10,62 6,66 2,62 2,42",
+  f: "6,6 10,10 10,30 6,34 2,30 2,10",
+  g: "8,36 12,32 28,32 32,36 28,40 12,40",
+};
+const DIGITS = { 0: "abcdef", 1: "bc", 2: "abdeg", 3: "abcdg", 4: "bcfg",
+  5: "acdfg", 6: "acdefg", 7: "abc", 8: "abcdefg", 9: "abcdfg" };
+
+function digitSvg(d) {
+  const lit = d === null ? "" : DIGITS[d];
+  const segs = Object.entries(SEGMENTS)
+    .map(([name, pts]) => `<polygon class="seg${lit.includes(name) ? " on" : ""}" points="${pts}"/>`)
+    .join("");
+  return `<svg class="digit" viewBox="0 0 40 72" aria-hidden="true">${segs}</svg>`;
+}
+
+function drawLed(target, value) {
+  // value: whole number 1-99, or null for the idle display
+  const tens = value === null ? null : (value >= 10 ? Math.floor(value / 10) : null);
+  const ones = value === null ? null : value % 10;
+  target.innerHTML = digitSvg(tens) + digitSvg(ones) + '<span class="pct" aria-hidden="true">%</span>';
+}
+
+// ---------- number formatting ----------
+function wholePercents(p) {
+  // Whole numbers that add to 100, kept between 1 and 99 so no side reads 0 or 100.
+  const a = Math.min(99, Math.max(1, Math.round(p * 100)));
+  return [a, 100 - a];
+}
+function exactPercent(p) {
+  if (p >= 0.995) return "over 99%";
+  if (p < 0.005) return "under 1%";
+  return (p * 100).toFixed(1) + "%";
+}
+
+// ---------- API ----------
+async function api(path, options = {}) {
+  const controller = new AbortController();
+  const timeout = setTimeout(() => controller.abort(), REQUEST_TIMEOUT_MS);
+  try {
+    const res = await fetch(API + path, { ...options, signal: options.signal || controller.signal });
+    const body = await res.json().catch(() => null);
+    if (!res.ok) {
+      const err = new Error((body && body.detail && body.detail.message) || "The server could not answer.");
+      err.status = res.status;
+      throw err;
+    }
+    return body;
+  } finally {
+    clearTimeout(timeout);
+  }
+}
+
+function setStatus(text, { error = false, retry = null } = {}) {
+  el.status.className = "status" + (error ? " error" : "");
+  el.status.textContent = text;
+  if (retry) {
+    const btn = document.createElement("button");
+    btn.type = "button";
+    btn.textContent = "Try again";
+    btn.addEventListener("click", retry);
+    el.status.append(btn);
+  }
+}
+
+// ---------- team inputs ----------
+function canonicalTeam(text) {
+  const t = text.trim().toLowerCase();
+  return state.teams.find((name) => name.toLowerCase() === t) || null;
+}
+function suggestions(text) {
+  const t = text.trim().toLowerCase();
+  if (!t) return [];
+  return state.teams.filter((n) => n.toLowerCase().includes(t)).slice(0, 3);
+}
+function updateVenueLabels() {
+  const a = canonicalTeam(el.a.value) || "First team";
+  const b = canonicalTeam(el.b.value) || "Second team";
+  el.venueHome.textContent = a + " at home";
+  el.venueAway.textContent = b + " at home";
+}
+function selected(name) {
+  return document.querySelector(`input[name="${name}"]:checked`).value;
+}
+
+// ---------- predicting ----------
+function validate() {
+  const a = canonicalTeam(el.a.value), b = canonicalTeam(el.b.value);
+  let problem = null;
+  for (const [input, team] of [[el.a, a], [el.b, b]]) {
+    const bad = input.value.trim() !== "" && !team;
+    input.setAttribute("aria-invalid", bad ? "true" : "false");
+    if (bad && !problem) {
+      const s = suggestions(input.value);
+      problem = `"${input.value.trim()}" is not a team in the data.` + (s.length ? ` Did you mean ${s.join(", ")}?` : "");
+    }
+  }
+  if (!problem && a && b && a === b) problem = "Pick two different teams.";
+  return { a, b, problem };
+}
+
+async function predict() {
+  updateVenueLabels();
+  const { a, b, problem } = validate();
+  if (problem) { setStatus(problem, { error: true }); return; }
+  if (!a || !b) { setStatus("Choose both teams to see the odds."); return; }
+
+  const id = ++state.requestId;
+  clearTimeout(state.timer);
+  setStatus("Calculating");
+  state.timer = setTimeout(() => {
+    if (id === state.requestId) setStatus("Waking the prediction server. The first visit can take up to a minute.");
+  }, WAKE_NOTICE_AFTER_MS);
+
+  try {
+    const data = await api("/predict", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ team: a, opponent: b, location: VENUE_TO_API[selected("venue")] }),
+    });
+    if (id !== state.requestId) return; // a newer request replaced this one
+    clearTimeout(state.timer);
+    state.last = data;
+    setStatus("");
+    render();
+  } catch (err) {
+    if (id !== state.requestId) return;
+    clearTimeout(state.timer);
+    const unreachable = !err.status;
+    setStatus(
+      unreachable ? "Can't reach the prediction server. It may still be starting." : err.message,
+      { error: true, retry: unreachable ? predict : null },
+    );
+  }
+}
+
+function render() {
+  const d = state.last;
+  if (!d) return;
+  const model = selected("model");
+  const other = model === "logreg" ? "xgboost" : "logreg";
+  const p = d.models[model].win_probability;
+  const [pa, pb] = wholePercents(p);
+
+  drawLed(el.ledA, pa);
+  drawLed(el.ledB, pb);
+  el.fillA.style.width = (p * 100) + "%";
+  el.fillB.style.width = ((1 - p) * 100) + "%";
+
+  const close = Math.abs(p - 0.5) < TOSS_UP_MARGIN;
+  el.flagA.textContent = close ? "Too close to call" : (p > 0.5 ? "Favored" : "");
+  el.flagB.textContent = close ? "Too close to call" : (p < 0.5 ? "Favored" : "");
+
+  const q = d.models[other].win_probability;
+  const line = (m, prob) => `${MODEL_NAMES[m]}: ${d.team} ${exactPercent(prob)}, ${d.opponent} ${exactPercent(1 - prob)}`;
+  el.readout.innerHTML = "";
+  const main = document.createElement("span");
+  main.textContent = line(model, p) + ".";
+  const second = document.createElement("span");
+  second.className = "other";
+  second.textContent = " " + line(other, q) + ".";
+  el.readout.append(main, second);
+}
+
+function idle() {
+  drawLed(el.ledA, null);
+  drawLed(el.ledB, null);
+  el.fillA.style.width = el.fillB.style.width = "0";
+}
+
+// ---------- page sections ----------
+function seasonLabel(s) { return s.replace(/^(\d{4})-\d{2}(\d{2})$/, "$1\u2013$2"); }
+
+async function loadModelInfo() {
+  try {
+    const info = await api("/model-info");
+    $("n-features").textContent = info.n_features;
+    const rows = Object.entries(info.walk_forward).map(([key, m]) => `<tr>
+      <td>${MODEL_NAMES[key] || key}</td><td>${m.n.toLocaleString()}</td>
+      <td>${(m.accuracy * 100).toFixed(1)}%</td><td>${m.roc_auc.toFixed(3)}</td>
+      <td>${m.log_loss.toFixed(3)}</td><td>${m.brier.toFixed(3)}</td></tr>`).join("");
+    document.querySelector("#scores tbody").innerHTML = rows;
+
+    const sha = info.data.commit_sha;
+    const seasons = info.trained_on_seasons;
+    const facts = [
+      ["Data version", `<a href="https://github.com/${info.data.source_repo}/commit/${sha}">${sha.slice(0, 7)}</a> of ${info.data.source_repo}`],
+      ["Final models trained on", `${seasonLabel(seasons[0])} to ${seasonLabel(seasons[seasons.length - 1])}, tuned on ${seasonLabel(info.validation_season)}`],
+      ["Ratings set for", seasonLabel(info.season_context)],
+      ["Last trained", new Date(info.trained_at).toLocaleDateString(undefined, { year: "numeric", month: "long", day: "numeric" })],
+    ];
+    $("facts").innerHTML = facts.map(([k, v]) => `<dt>${k}</dt><dd>${v}</dd>`).join("");
+  } catch (err) {
+    document.querySelector("#scores tbody").innerHTML =
+      '<tr><td colspan="6">The scores could not be loaded. Reload the page to try again.</td></tr>';
+  }
+}
+
+async function start() {
+  $("api-docs").href = API + "/docs";
+  idle();
+  updateVenueLabels();
+  setStatus("Loading teams. The first visit can take up to a minute while the server wakes.");
+  try {
+    const { teams } = await api("/teams");
+    state.teams = teams;
+    el.list.innerHTML = teams.map((t) => `<option value="${t.replace(/"/g, "&quot;")}">`).join("");
+    el.a.value = teams.includes("Nebraska") ? "Nebraska" : teams[0];
+    el.b.value = teams.includes("Wisconsin") ? "Wisconsin" : teams[1];
+    await predict();
+    loadModelInfo();
+  } catch (err) {
+    setStatus("Can't reach the prediction server. It may still be starting.", { error: true, retry: start });
+    loadModelInfo();
+  }
+}
+
+// ---------- events ----------
+let typing = null;
+function onTeamInput() {
+  clearTimeout(typing);
+  typing = setTimeout(() => { if (canonicalTeam(el.a.value) && canonicalTeam(el.b.value)) predict(); else { updateVenueLabels(); validate(); } }, 250);
+}
+el.a.addEventListener("input", onTeamInput);
+el.b.addEventListener("input", onTeamInput);
+for (const input of [el.a, el.b]) {
+  input.addEventListener("blur", () => { updateVenueLabels(); const v = validate(); if (v.problem) setStatus(v.problem, { error: true }); });
+  input.addEventListener("keydown", (e) => { if (e.key === "Enter") { clearTimeout(typing); predict(); } });
+}
+el.swap.addEventListener("click", () => {
+  [el.a.value, el.b.value] = [el.b.value, el.a.value];
+  const v = selected("venue");
+  if (v !== "neutral") document.querySelector(`input[name="venue"][value="${v === "home" ? "away" : "home"}"]`).checked = true;
+  predict();
+});
+document.querySelectorAll('input[name="venue"]').forEach((r) => r.addEventListener("change", predict));
+document.querySelectorAll('input[name="model"]').forEach((r) => r.addEventListener("change", render));
+
+start();
