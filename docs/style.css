@@ -178,3 +178,59 @@ footer p { margin: 0 0 0.5rem; max-width: var(--measure); }
 }
 
 @media (prefers-reduced-motion: reduce) { .fill { transition: none; } }
+
+/* ---- navigation and monitor page ---- */
+.nav { display: flex; gap: 1.25rem; margin-bottom: 1.25rem; font-size: 0.9375rem; }
+.nav a { color: var(--muted); text-decoration: none; padding-bottom: 0.15rem; border-bottom: 2px solid transparent; }
+.nav a:hover { color: var(--ink); }
+.nav a[aria-current="page"] { color: var(--ink); font-weight: 700; border-bottom-color: var(--ink); }
+
+.prose h3 { margin: 2rem 0 0.5rem; font-size: 1.1rem; }
+.chart { margin: 1rem 0; background: #ffffff; border: 1px solid var(--rule); border-radius: 8px; padding: 0.75rem 0.75rem 0.5rem; position: relative; }
+.chart svg { display: block; width: 100%; height: auto; overflow: visible; }
+.chart text { font: 12px var(--font); fill: #666666; }
+.chart .dl { font-weight: 700; fill: var(--ink); }
+.chart .grid { stroke: #e7e7e7; stroke-width: 1; }
+.chart .axis { stroke: #c2c2c2; stroke-width: 1; }
+.chart .ref { stroke: #999999; stroke-width: 1; stroke-dasharray: 4 4; fill: none; }
+.chart .hit { fill: transparent; }
+.chart .guide { stroke: #666666; stroke-width: 1; }
+.chart-head { display: flex; flex-wrap: wrap; gap: 0.25rem 1.25rem; padding: 0 0.25rem 0.25rem; font-size: 0.875rem; color: var(--ink); }
+.key { display: inline-flex; align-items: center; gap: 0.4rem; }
+.key i { width: 12px; height: 12px; border-radius: 50%; display: inline-block; }
+.key .k-logreg, .dot-logreg { background: #257de0; }
+.key .k-xgboost, .dot-xgboost { background: #f47230; }
+.chart details { margin: 0.25rem 0.25rem 0; font-size: 0.875rem; }
+.chart summary { cursor: pointer; color: var(--link); padding: 0.25rem 0; }
+.chart summary:focus-visible { outline: 3px solid var(--focus-light); outline-offset: 2px; }
+.chart details .table-wrap { margin: 0.5rem 0; }
+
+.tip { position: fixed; z-index: 10; pointer-events: none; background: #ffffff; color: var(--ink); border: 1px solid #c2c2c2; border-radius: 6px; padding: 0.4rem 0.6rem; font-size: 0.8125rem; line-height: 1.35; box-shadow: 0 2px 8px rgba(0,0,0,0.15); opacity: 0; max-width: 16rem; }
+.tip.on { opacity: 1; }
+
+.filters { display: flex; flex-wrap: wrap; gap: 1rem 2rem; align-items: end; margin: 1rem 0 0.5rem; }
+.field label, .segmented.light legend { display: block; font-size: 0.8125rem; color: var(--muted); margin-bottom: 0.3rem; }
+.plain-input { font: inherit; padding: 0.5rem 0.7rem; border: 1px solid #8a96a2; border-radius: 4px; background: #fff; color: var(--ink); width: min(18rem, 100%); }
+.segmented.light span { border: 1px solid #8a96a2; background: #fff; color: var(--ink); }
+.segmented.light input:checked + span { background: var(--board); color: #fff; border-color: var(--board); }
+.segmented.light input:focus-visible + span { outline-color: var(--focus-light); }
+.status-light { min-height: 1.5em; margin: 0.25rem 0 0; font-size: 0.9375rem; color: var(--muted); }
+
+.tiles { display: grid; grid-template-columns: repeat(auto-fit, minmax(9rem, 1fr)); gap: 0.75rem; margin: 1rem 0; }
+.tiles div { background: #fff; border: 1px solid var(--rule); border-radius: 8px; padding: 0.7rem 0.9rem; }
+.tiles dt { font-size: 0.8125rem; color: var(--muted); }
+.tiles dd { margin: 0.1rem 0 0; font-size: 1.6rem; font-weight: 700; font-variant-numeric: tabular-nums; }
+.tiles dd small { font-size: 0.8125rem; font-weight: 500; color: var(--muted); }
+
+.upsets { padding-left: 1.25rem; max-width: 52rem; }
+.upsets li { margin-bottom: 0.5rem; }
+.upsets .meta { color: var(--muted); font-size: 0.9375rem; }
+.table-wrap.wide { max-width: none; }
+#match-table td:nth-child(2) { white-space: normal; min-width: 14rem; text-align: left; }
+#match-table th:nth-child(2) { text-align: left; }
+.hit-mark { font-weight: 700; }
+.miss-mark { font-weight: 700; color: #b3261e; }
+.more { font: inherit; padding: 0.5rem 1rem; border: 1px solid #8a96a2; background: #fff; border-radius: 4px; cursor: pointer; margin-bottom: 1rem; }
+.more[hidden] { display: none; }
+#match-table td:nth-child(3) { text-align: left; }
+#match-table th:nth-child(3) { text-align: left; }

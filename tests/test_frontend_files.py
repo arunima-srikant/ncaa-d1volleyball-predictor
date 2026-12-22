@@ -35,3 +35,21 @@ def test_api_allows_the_pages_origin_the_site_is_served_from():
 def test_front_end_shows_the_head_to_head_record():
     js = (DOCS / "app.js").read_text()
     assert "head_to_head" in js and 'id="h2h"' in (DOCS / "index.html").read_text()
+
+
+def test_monitor_page_is_linked_and_reads_the_exported_data():
+    html = (DOCS / "monitor.html").read_text()
+    assert 'href="style.css"' in html and 'src="monitor.js"' in html
+    assert 'href="monitor.html"' in (DOCS / "index.html").read_text()
+    assert 'href="index.html"' in html
+    js = (DOCS / "monitor.js").read_text()
+    assert "data/${name}" in js and '"summary.json"' in js and '"replay.json"' in js
+
+
+def test_exported_monitoring_data_is_committed_and_consistent():
+    import json
+    summary = json.loads((DOCS / "data" / "summary.json").read_text())
+    replay = json.loads((DOCS / "data" / "replay.json").read_text())
+    assert set(summary["models"]) == {"logreg", "xgboost"}
+    assert replay["season"] == summary["seasons"][-1]
+    assert len(replay["rows"]) == summary["models"]["logreg"]["by_season"][replay["season"]]["n"]

@@ -1,0 +1,90 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Model monitor - NCAA volleyball match predictor</title>
+  <meta name="description" content="How the volleyball match predictor performed on seasons it had not seen, with a replay of the 2025-26 season.">
+  <link rel="icon" href="data:,">
+  <link rel="stylesheet" href="style.css">
+</head>
+<body>
+  <header class="intro">
+    <nav class="nav" aria-label="Pages">
+      <a href="index.html">Predictor</a>
+      <a href="monitor.html" aria-current="page">Model monitor</a>
+    </nav>
+    <h1>Model monitor</h1>
+    <p>How the two models did on matches they had not seen, and a replay of the 2025&ndash;26 season, one match at a time.</p>
+  </header>
+
+  <main>
+    <section class="prose" aria-labelledby="perf-title">
+      <h2 id="perf-title">Performance</h2>
+      <p id="perf-intro">Loading the scores&hellip;</p>
+      <div class="table-wrap wide">
+        <table id="season-table">
+          <caption class="visually-hidden">Accuracy by season and model</caption>
+          <thead></thead><tbody></tbody>
+        </table>
+      </div>
+      <p class="note" id="perf-note"></p>
+    </section>
+
+    <section class="prose" aria-labelledby="cal-title">
+      <h2 id="cal-title">Are the percentages honest?</h2>
+      <p>Matches are grouped by how confident the model was in the favorite. If it says 80%, the favorite should win about 80 times in 100. Dots on the dashed line mean it does.</p>
+      <figure class="chart" id="chart-cal"></figure>
+    </section>
+
+    <section class="prose" aria-labelledby="early-title">
+      <h2 id="early-title">Early-season matches are harder</h2>
+      <p>Each team starts a season with ratings carried over from last year, before roster changes show up. Accuracy by how many matches the teams had already played:</p>
+      <figure class="chart" id="chart-early"></figure>
+    </section>
+
+    <section class="prose" aria-labelledby="replay-title">
+      <h2 id="replay-title">Replay the 2025&ndash;26 season</h2>
+      <p>Every match of the season with the chance each model gave the first-named team before it was played. These predictions come from models trained only on earlier seasons.</p>
+
+      <div class="filters">
+        <div class="field">
+          <label for="team-filter">Team</label>
+          <input id="team-filter" class="plain-input" list="replay-teams" autocomplete="off" spellcheck="false" placeholder="All teams">
+          <datalist id="replay-teams"></datalist>
+        </div>
+        <fieldset class="segmented light" id="replay-model">
+          <legend>Model</legend>
+          <label><input type="radio" name="replay-model" value="logreg" checked><span>Logistic regression</span></label>
+          <label><input type="radio" name="replay-model" value="xgboost"><span>XGBoost</span></label>
+        </fieldset>
+      </div>
+      <p class="status-light" id="replay-status" role="status" aria-live="polite"></p>
+
+      <dl class="tiles" id="tiles"></dl>
+      <figure class="chart" id="chart-run"></figure>
+
+      <h3>Biggest surprises</h3>
+      <ol class="upsets" id="upsets"></ol>
+
+      <h3>Every match</h3>
+      <div class="table-wrap wide">
+        <table id="match-table">
+          <caption class="visually-hidden">Matches in the replay</caption>
+          <thead><tr><th scope="col">Date</th><th scope="col">Match</th><th scope="col">Score</th><th scope="col">Chance for first team</th><th scope="col">Pick</th></tr></thead>
+          <tbody></tbody>
+        </table>
+      </div>
+      <button type="button" class="more" id="more">Show more matches</button>
+    </section>
+  </main>
+
+  <footer>
+    <p>Built by <a href="https://github.com/arunima-srikant">Arunima Srikant</a>. Code and tests are on <a href="https://github.com/arunima-srikant/ncaa-d1volleyball-predictor">GitHub</a>.</p>
+    <p id="data-line"></p>
+  </footer>
+
+  <div class="tip" id="tip" role="presentation"></div>
+  <script src="monitor.js"></script>
+</body>
+</html>

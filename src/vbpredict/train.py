@@ -296,6 +296,7 @@ def main() -> None:
     from vbpredict.data import read_manifest
     from vbpredict.features import build_features
     from vbpredict.prepare import clean_matches, load_matches
+    from vbpredict.monitoring import build_monitoring, save_monitoring
     from vbpredict.serving import build_h2h, build_state, next_season_label
 
     cfg = load_config()
@@ -323,6 +324,10 @@ def main() -> None:
     state = build_state(matches, cfg.features)
     serving = {"state": state, "h2h": build_h2h(matches), "season": next_season_label(matches["season"].max())}
     path = save_artifacts(cfg.paths.artifacts_dir, final, evaluation, columns, cfg, data_info, serving)
+
+    # Track record for the website, built from the held-out predictions.
+    summary, replay_data = build_monitoring(evaluation.predictions, table.frame, data_info)
+    save_monitoring(cfg.paths.artifacts_dir / "monitoring", summary, replay_data)
     print(f"saved models and metrics to {path.parent}")
 
 

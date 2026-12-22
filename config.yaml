@@ -24,6 +24,7 @@ paths:
   raw_dir: data/raw        # downloaded CSVs (git-ignored)
   artifacts_dir: artifacts # trained models and metrics (git-ignored, rebuilt by training)
   model_dir: model         # the small bundle the API serves (committed to git)
+  site_data_dir: docs/data # track-record files the website reads (committed to git)
 
 model:
   seed: 42

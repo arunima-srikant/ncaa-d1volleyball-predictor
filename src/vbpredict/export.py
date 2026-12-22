@@ -4,7 +4,8 @@
 
 Training writes everything to artifacts/ (git-ignored, and it includes large
 analysis files the API never reads). Exporting is a separate, deliberate step:
-only what you export and commit changes the deployed model.
+only what you export and commit changes the deployed model. It also copies the
+track-record files for the website into docs/data/.
 """
 
 from __future__ import annotations
@@ -37,6 +38,23 @@ def export_bundle(artifacts_dir: Path | str, model_dir: Path | str) -> list[Path
     return written
 
 
+SITE_FILES = ("summary.json", "replay.json")
+
+
+def export_site_data(artifacts_dir: Path | str, site_data_dir: Path | str) -> list[Path]:
+    """Copy the track-record files the website reads into docs/data/."""
+    src, dst = Path(artifacts_dir) / "monitoring", Path(site_data_dir)
+    missing = [n for n in SITE_FILES if not (src / n).is_file()]
+    if missing:
+        raise FileNotFoundError(f"missing {missing} in {src}; run  python -m vbpredict.train  first")
+    dst.mkdir(parents=True, exist_ok=True)
+    written = []
+    for name in SITE_FILES:
+        shutil.copyfile(src / name, dst / name)
+        written.append(dst / name)
+    return written
+
+
 def main() -> None:
     from vbpredict.config import load_config
 
@@ -44,6 +62,8 @@ def main() -> None:
     written = export_bundle(cfg.paths.artifacts_dir, cfg.paths.model_dir)
     total = sum(p.stat().st_size for p in written)
     print(f"exported {len(written)} files ({total / 1e6:.1f} MB) to {cfg.paths.model_dir}")
+    site = export_site_data(cfg.paths.artifacts_dir, cfg.paths.site_data_dir)
+    print(f"exported {len(site)} website files ({sum(p.stat().st_size for p in site) / 1e3:.0f} KB) to {cfg.paths.site_data_dir}")
 
 
 if __name__ == "__main__":
