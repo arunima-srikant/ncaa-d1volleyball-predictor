@@ -235,7 +235,7 @@ def train_final_models(
 # --- saving -------------------------------------------------------------------
 def save_artifacts(
     out_dir: Path, final: dict[str, Any], evaluation: Evaluation, columns: list[str],
-    cfg: Config, data_info: dict[str, Any],
+    cfg: Config, data_info: dict[str, Any], serving: dict[str, Any] | None = None,
 ) -> Path:
     """Write models, out-of-fold predictions and a metrics file that records
     exactly what produced them (data commit, settings, library versions)."""
@@ -247,6 +247,12 @@ def save_artifacts(
     evaluation.predictions.to_csv(out_dir / "oof_predictions.csv", index=False)
     # The app must fill gaps in new inputs with these same training-season medians.
     (out_dir / "fill_values.json").write_text(json.dumps(final["fill_values"], indent=2))
+
+    serving_info = None
+    if serving is not None:
+        serving["state"].to_csv(out_dir / "team_state.csv", index_label="team")
+        serving["h2h"].to_csv(out_dir / "h2h.csv", index=False)
+        serving_info = {"state_season": serving["season"], "teams": int(len(serving["state"]))}
 
     split = final["split"]
     report = {
@@ -260,6 +266,7 @@ def save_artifacts(
             "xgboost_trees": int(final["models"]["xgboost"].best_iteration) + 1,
         },
         "feature_options": asdict(cfg.features),
+        "serving": serving_info,
         "walk_forward": {"folds": evaluation.folds, "pooled": evaluation.pooled},
         "settings": asdict(cfg.model),
         "versions": {
@@ -289,6 +296,7 @@ def main() -> None:
     from vbpredict.data import read_manifest
     from vbpredict.features import build_features
     from vbpredict.prepare import clean_matches, load_matches
+    from vbpredict.serving import build_h2h, build_state, next_season_label
 
     cfg = load_config()
     manifest = read_manifest(cfg.paths.raw_dir)
@@ -296,7 +304,8 @@ def main() -> None:
         raise SystemExit("no data found: run  python -m vbpredict.data  first")
 
     names = [f["filename"] for f in manifest["files"]]
-    table = build_features(clean_matches(load_matches(cfg.paths.raw_dir, names)), cfg.features)
+    matches = clean_matches(load_matches(cfg.paths.raw_dir, names))
+    table = build_features(matches, cfg.features)
     columns = table.model_columns
     print(f"{len(table.frame):,} rows, {len(columns)} model columns, "
           f"seasons {sorted(table.frame['season'].unique().tolist())}")
@@ -310,7 +319,10 @@ def main() -> None:
         "commit_sha": manifest["commit_sha"], "rows": int(len(table.frame)),
         "files": {f["filename"]: f["sha256"] for f in manifest["files"]},
     }
-    path = save_artifacts(cfg.paths.artifacts_dir, final, evaluation, columns, cfg, data_info)
+    # What the app needs to predict matches that have not been played yet.
+    state = build_state(matches, cfg.features)
+    serving = {"state": state, "h2h": build_h2h(matches), "season": next_season_label(matches["season"].max())}
+    path = save_artifacts(cfg.paths.artifacts_dir, final, evaluation, columns, cfg, data_info, serving)
     print(f"saved models and metrics to {path.parent}")
 
 
