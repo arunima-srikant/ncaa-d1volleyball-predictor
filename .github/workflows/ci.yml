@@ -1,0 +1,45 @@
+# Runs on every push and pull request: the tests, then a build of the container.
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+permissions:
+  contents: read
+
+jobs:
+  tests:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.14"
+          cache: pip
+          cache-dependency-path: requirements.txt
+      - run: pip install -r requirements.txt
+      - run: pip install -e .
+      - run: pytest
+
+  container:
+    # Builds the same image Render builds and checks that it starts and answers.
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - run: docker build -t vbpredict .
+      - name: Start the container and call it
+        run: |
+          docker run -d --name vb -p 8000:8000 vbpredict
+          for i in $(seq 1 30); do
+            curl -fs http://127.0.0.1:8000/health && break
+            sleep 2
+          done
+          curl -fs http://127.0.0.1:8000/health
+          curl -fs -X POST http://127.0.0.1:8000/predict \
+            -H "Content-Type: application/json" \
+            -d '{"team": "Nebraska", "opponent": "Wisconsin", "location": "Home"}'
+      - name: Container logs
+        if: failure()
+        run: docker logs vb

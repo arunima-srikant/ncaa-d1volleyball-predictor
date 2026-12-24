@@ -1,20 +1,70 @@
 # NCAA D1 Volleyball Match Predictor
 
-An end-to-end system that predicts NCAA Division I women's volleyball match
-outcomes from pre-match information only: data pipeline, feature engineering,
-walk-forward model evaluation, a prediction API and a web front end.
+Pick two NCAA Division I women's volleyball teams and get each side's chance of winning. It is a complete, deployed system: a data pipeline, feature engineering, walk-forward evaluation, two models, a containerized prediction API, a web front end and automated retraining.
 
-**Status: work in progress.** This extends my DTSC484 graduation project
-(a research study of the same problem) into a deployed, tested system.
+**Live site:** https://arunima-srikant.github.io/ncaa-d1volleyball-predictor/
+**Model monitor:** https://arunima-srikant.github.io/ncaa-d1volleyball-predictor/monitor.html
+**API docs:** https://ncaa-d1volleyball-predictor.onrender.com/docs
 
-## Data
+The API runs on a free Render plan that sleeps when idle, so the first request after a quiet spell can take up to a minute. The page tells you when that is happening.
 
-Match data comes from the
-[ncaavolleyballr](https://github.com/JeffreyRStevens/ncaavolleyballr) project by
-Jeffrey R. Stevens (MIT license). The CSV files are downloaded by the pipeline,
-not stored in this repository.
+It extends my DTSC484 graduation project, a research study of the same problem. Re-implementing it as a system turned up and fixed several problems in the original setup, described under [What changed from the thesis](#what-changed-from-the-thesis).
 
-## Setup
+## How well it works
+
+Each season from 2022-23 to 2025-26 was predicted using only earlier seasons (walk-forward evaluation), so every score below is on matches the model had never seen. 19,361 matches in total.
+
+| Model | Winner picked correctly | ROC-AUC | Log loss | Brier |
+|---|---|---|---|---|
+| Logistic regression | 76.7% | 0.849 | 0.473 | 0.156 |
+| XGBoost | 76.7% | 0.846 | 0.478 | 0.158 |
+
+Each match counts once, using the average of the two teams' points of view. The [model monitor](https://arunima-srikant.github.io/ncaa-d1volleyball-predictor/monitor.html) also shows calibration (a team given 80% wins about 80% of the time), accuracy by how far into the season a match falls, and a replay of every 2025-26 match.
+
+The numbers have limits worth knowing. Accuracy is lower early in a season (about 74% over a team's first three matches, about 78% later), because ratings carry over from last year before roster changes show up. The models see match results only, not rosters, injuries or transfers.
+
+## Architecture
+
+```mermaid
+flowchart LR
+    A[ncaavolleyballr<br/>match CSVs on GitHub] -->|vbpredict.data<br/>pinned to a commit| B[data/raw]
+    B -->|prepare + features| C[72 pre-match features]
+    C -->|walk-forward<br/>evaluation| D[metrics and<br/>track record]
+    C -->|train final<br/>models| E[model bundle]
+    E -->|vbpredict.export| F[model/<br/>committed, ~5 MB]
+    D -->|vbpredict.export| G[docs/data/<br/>committed]
+    F --> H[FastAPI in Docker<br/>on Render]
+    G --> I[GitHub Pages site]
+    H -->|/predict| I
+    J[GitHub Actions] -.->|tests, image build,<br/>weekly retrain PR| A
+```
+
+- **Data.** Match results come from the open [ncaavolleyballr](https://github.com/JeffreyRStevens/ncaavolleyballr) project. The pipeline tracks the latest data and records the exact commit and a checksum of every file, so each trained model can be traced to the data behind it.
+- **Features.** 72 inputs known before a match: Elo rating, recent form, season statistics, head-to-head record, schedule and rest, each also expressed as a difference between the two teams.
+- **Training.** Logistic regression and XGBoost. The last training season of each fold is held out for early stopping and for choosing the decision threshold.
+- **Serving.** Training saves each team's state at the start of the next season (the same code that builds training features, run on one extra placeholder match per team), so predictions use exactly the training logic. The API averages the model's answer from each team's side, so swapping the teams always gives the mirror result.
+- **Front end.** Plain HTML, CSS and JavaScript on GitHub Pages. No build step and no framework.
+- **Automation.** GitHub Actions runs the tests and builds the container on every push, and checks weekly for a new season of data.
+
+## What changed from the thesis
+
+I ported the thesis features faithfully first, then fixed problems one at a time and measured each fix on the held-out seasons (pooled ROC-AUC across all four test seasons, counting each match from both teams' sides, so these differ slightly from the table above):
+
+| Step | Logistic regression | XGBoost |
+|---|---|---|
+| Thesis behavior, unchanged | 0.765 | 0.845 |
+| Drop 15 running-total count features | 0.853 | 0.850 |
+| Fill missing values with training-only medians | 0.853 | 0.850 |
+| Update Elo once per match (K = 32) | 0.852 | 0.849 |
+| Tune Elo K on the first two seasons only (K = 64) | 0.853 | 0.850 |
+
+- **Running totals never reset between seasons.** Features such as career kills grew from a median of 377 to 6,707 over the data, so early folds saw values far outside what they were trained on. Logistic regression suffered most, and dropping them was the big win.
+- **Elo was applied twice per match** in the original code, which doubled the effective step size. A single update with K = 64 reproduces the thesis ratings exactly (checked to 1e-12). K was then chosen using only the seasons before the first test season, so the choice does not leak into the scores.
+- **Medians for missing values** are now computed from training data only and saved for the API.
+
+Head-to-head history is shown on the page but carries little weight in the models. Only about 16% of team pairs have met since 2020, and for those the median is one match.
+
+## Run it yourself
 
 ```bash
 python3 -m venv .venv
@@ -24,16 +74,60 @@ pip install -e .
 pytest
 ```
 
-Requires Python 3.10 or newer.
+Requires Python 3.10 or newer (CI uses 3.14).
+
+```bash
+python -m vbpredict.data      # download the match data (pinned to a commit, with checksums)
+python -m vbpredict.train     # evaluate, train, write artifacts/ (about 2 minutes)
+python -m vbpredict.export    # copy the serving bundle to model/ and the site data to docs/data/
+
+uvicorn vbpredict.api:create_app --factory --reload   # API at http://127.0.0.1:8000/docs
+```
+
+```bash
+docker build -t vbpredict .
+docker run --rm -p 8000:8000 vbpredict
+```
+
+To try the front end against a local API, serve `docs/` with any static server and open it with `?api=http://127.0.0.1:8000` (the override only works on localhost).
+
+An example request:
+
+```bash
+curl -X POST https://ncaa-d1volleyball-predictor.onrender.com/predict \
+  -H "Content-Type: application/json" \
+  -d '{"team": "Nebraska", "opponent": "Wisconsin", "location": "Home"}'
+```
 
 ## Project layout
 
 ```
-config.yaml          all tunable settings (data source, paths)
-src/vbpredict/       the Python package
-  config.py          loads and validates config.yaml
-tests/               automated tests
+config.yaml            every tunable setting (data source, paths, model and feature options)
+src/vbpredict/
+  config.py            loads and validates config.yaml
+  data.py              download season files, pinned to a commit, with a manifest
+  prepare.py           clean and standardize matches
+  features.py          one function per feature group; switches for each fix
+  train.py             walk-forward evaluation, final models, artifacts
+  experiments.py       the step-by-step impact table and the Elo K sweep
+  serving.py           next-season team state and head-to-head table
+  predictor.py         loads the bundle and answers predictions
+  api.py               FastAPI app (/predict, /teams, /model-info, /health)
+  monitoring.py        calibration, accuracy by date, season replay
+  export.py            copy the serving bundle and site data
+  check_data.py        detect a new season file upstream
+model/                 the committed bundle the API serves
+docs/                  the GitHub Pages site (predictor and model monitor)
+tests/                 automated tests; none touch the real network by default
+.github/workflows/     CI and the weekly retrain check
+Dockerfile, render.yaml
 ```
 
-More modules (data download, features, training, API, front end) will be added
-step by step.
+## Automation
+
+- **CI** (`ci.yml`) runs the tests and builds the container on every push and pull request. The container job starts the image and calls `/health` and `/predict`, which catches deployment problems before Render does.
+- **Retrain** (`retrain.yml`) runs every Monday. If the source repo has a season file the committed model was not trained on, it downloads the data, retrains, runs the tests and opens a pull request with the refreshed `model/` and `docs/data/`. Nothing is deployed until the pull request is merged. It can also be started by hand, with an option to force a retrain.
+
+## Data and credit
+
+Match data: [ncaavolleyballr](https://github.com/JeffreyRStevens/ncaavolleyballr) by Jeffrey R. Stevens (MIT license). Code: MIT, see `LICENSE`.

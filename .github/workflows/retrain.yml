@@ -1,0 +1,74 @@
+# Every Monday: look for a season file upstream that the deployed model has not
+# seen. If there is one, retrain and open a pull request with the refreshed
+# model/ and docs/data/ for you to review. Nothing goes live until you merge it.
+#
+# You can also run it by hand (Actions tab > Retrain > Run workflow), with
+# "force" ticked to retrain even when no new season file exists.
+#
+# One-time setting: Settings > Actions > General > Workflow permissions >
+# tick "Allow GitHub Actions to create and approve pull requests".
+name: Retrain
+
+on:
+  schedule:
+    - cron: "17 9 * * 1"
+  workflow_dispatch:
+    inputs:
+      force:
+        description: "Retrain even if there is no new season file"
+        type: boolean
+        default: false
+
+permissions:
+  contents: write
+  pull-requests: write
+
+jobs:
+  retrain:
+    runs-on: ubuntu-latest
+    env:
+      GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}  # raises the GitHub API rate limit
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.14"
+          cache: pip
+          cache-dependency-path: requirements.txt
+      - run: pip install -r requirements.txt
+      - run: pip install -e .
+
+      - name: Look for a new season file
+        id: check
+        run: python -m vbpredict.check_data
+
+      - name: Download data, train and export
+        if: steps.check.outputs.new_data == 'true' || inputs.force
+        run: |
+          python -m vbpredict.data
+          python -m vbpredict.train
+          python -m vbpredict.export
+
+      - name: Run the tests against the new files
+        if: steps.check.outputs.new_data == 'true' || inputs.force
+        run: pytest
+
+      - name: Open a pull request
+        if: steps.check.outputs.new_data == 'true' || inputs.force
+        uses: peter-evans/create-pull-request@v7
+        with:
+          branch: retrain/auto
+          add-paths: |
+            model
+            docs/data
+          commit-message: "Retrain on latest data (${{ steps.check.outputs.new_files }})"
+          title: "Retrain on latest data"
+          body: |
+            Automated retrain.
+
+            - New season files: `${{ steps.check.outputs.new_files || 'none (forced run)' }}`
+            - Source commit: `${{ steps.check.outputs.commit }}`
+
+            Tests passed on the new files. Before merging, open
+            `docs/data/summary.json` in the diff and check the scores did not
+            drop. Merging redeploys the API on Render.
