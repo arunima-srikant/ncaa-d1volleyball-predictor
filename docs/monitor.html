@@ -19,6 +19,17 @@
   </header>
 
   <main>
+    <section class="guide" aria-labelledby="guide-title">
+      <h2 id="guide-title">How to read this page</h2>
+      <p>This is the model's report card. It answers one question: <em>when the model made a prediction before a match, how often was it right?</em></p>
+      <ul>
+        <li><strong>Performance</strong> is the overall score on seasons the models never saw while learning.</li>
+        <li><strong>The percentage check</strong> asks whether the percentages are honest. A model that says 80% should be right about 80% of the time.</li>
+        <li><strong>The season replay</strong> lets you look at real matches from 2025&ndash;26, find the surprises, and follow one team.</li>
+      </ul>
+      <p class="note">If the two models give different numbers for the same match, that is normal. They reason differently and score almost identically. The <a href="index.html#why-two">predictor page explains why</a>.</p>
+    </section>
+
     <section class="prose" aria-labelledby="perf-title">
       <h2 id="perf-title">Performance</h2>
       <p id="perf-intro">Loading the scores&hellip;</p>
@@ -29,18 +40,21 @@
         </table>
       </div>
       <p class="note" id="perf-note"></p>
+      <p class="lookfor"><strong>What to look for:</strong> &ldquo;Correct&rdquo; is how often the favored team won; higher is better. &ldquo;Log loss&rdquo; grades the percentages themselves, punishing confident wrong calls, and lower is better. Scores that stay steady from season to season mean the model is not just lucky in one year.</p>
     </section>
 
     <section class="prose" aria-labelledby="cal-title">
       <h2 id="cal-title">Are the percentages honest?</h2>
       <p>Matches are grouped by how confident the model was in the favorite. If it says 80%, the favorite should win about 80 times in 100. Dots on the dashed line mean it does.</p>
       <figure class="chart" id="chart-cal"></figure>
+      <p class="lookfor"><strong>What to look for:</strong> dots close to the dashed line mean the percentages can be taken at face value. Dots above the line mean the model was too cautious, and dots below mean it was overconfident. The far right end is the sure things: when the model says 97%, the favorite almost always wins.</p>
     </section>
 
     <section class="prose" aria-labelledby="early-title">
       <h2 id="early-title">Early-season matches are harder</h2>
       <p>Each team starts a season with ratings carried over from last year, before roster changes show up. Accuracy by how many matches the teams had already played:</p>
       <figure class="chart" id="chart-early"></figure>
+      <p class="lookfor"><strong>What to look for:</strong> the line climbs from left to right. Early in a season, ratings still reflect last year&rsquo;s team, so the model is least reliable then, and its numbers deserve a little more skepticism.</p>
     </section>
 
     <section class="prose" aria-labelledby="replay-title">
@@ -65,9 +79,11 @@
       <figure class="chart" id="chart-run"></figure>
 
       <h3>Biggest surprises</h3>
+      <p class="lookfor">The matches the model got most wrong: the winner had the lowest chance beforehand. Volleyball has real upsets, and a model that is honest about odds will always have some.</p>
       <ol class="upsets" id="upsets"></ol>
 
       <h3>Every match</h3>
+      <p class="lookfor">&ldquo;Chance for first team&rdquo; is the model&rsquo;s estimate before the match. &ldquo;Right&rdquo; means the team given the higher chance won.</p>
       <div class="table-wrap wide">
         <table id="match-table">
           <caption class="visually-hidden">Matches in the replay</caption>

@@ -53,3 +53,11 @@ def test_exported_monitoring_data_is_committed_and_consistent():
     assert set(summary["models"]) == {"logreg", "xgboost"}
     assert replay["season"] == summary["seasons"][-1]
     assert len(replay["rows"]) == summary["models"]["logreg"]["by_season"][replay["season"]]["n"]
+
+
+def test_pages_explain_the_models_and_terms_in_plain_language():
+    index = (DOCS / "index.html").read_text()
+    assert 'id="why-two"' in index and 'id="compare"' in index and 'class="glossary"' in index
+    assert "compareText" in (DOCS / "app.js").read_text()
+    monitor = (DOCS / "monitor.html").read_text()
+    assert "How to read this page" in monitor and 'href="index.html#why-two"' in monitor

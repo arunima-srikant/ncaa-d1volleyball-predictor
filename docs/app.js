@@ -11,11 +11,12 @@ const VENUE_TO_API = { home: "Home", neutral: "Neutral", away: "Away" };
 const WAKE_NOTICE_AFTER_MS = 4000;
 const REQUEST_TIMEOUT_MS = 90000;
 const TOSS_UP_MARGIN = 0.03; // within 3 points of 50%: too close to call
+const AGREE_MARGIN = 0.03;   // models within 3 points of each other: "agree closely"
 
 const $ = (id) => document.getElementById(id);
 const el = { a: $("team-a"), b: $("team-b"), ledA: $("led-a"), ledB: $("led-b"),
   flagA: $("flag-a"), flagB: $("flag-b"), fillA: $("fill-a"), fillB: $("fill-b"),
-  readout: $("readout"), h2h: $("h2h"), status: $("status"), swap: $("swap"),
+  readout: $("readout"), h2h: $("h2h"), compare: $("compare"), status: $("status"), swap: $("swap"),
   venueHome: $("venue-home"), venueAway: $("venue-away"), list: $("team-list") };
 
 const state = { teams: [], requestId: 0, last: null, timer: null };
@@ -208,6 +209,21 @@ function render() {
   second.textContent = " " + line(other, q) + ".";
   el.readout.append(main, second);
   el.h2h.textContent = headToHeadText(d);
+  el.compare.textContent = compareText(d);
+}
+
+// One plain sentence on how far apart the two models are for this matchup.
+function compareText(d) {
+  const lr = d.models.logreg.win_probability, xg = d.models.xgboost.win_probability;
+  const gap = Math.abs(lr - xg) * 100;
+  if (gap < AGREE_MARGIN * 100) {
+    return `The two models agree closely here (${gap.toFixed(1)} points apart), so each backs up the other.`;
+  }
+  const [hi, lo] = lr > xg ? ["logreg", "xgboost"] : ["xgboost", "logreg"];
+  const probs = { logreg: lr, xgboost: xg };
+  const split = (lr > 0.5) !== (xg > 0.5)
+    ? ` They even disagree on who is favored, which makes this a genuinely close match.` : "";
+  return `${MODEL_NAMES[hi]} likes ${d.team} more (${exactPercent(probs[hi])}) than ${MODEL_NAMES[lo]} does (${exactPercent(probs[lo])}), ${gap.toFixed(1)} points apart.${split} Why the models differ is explained below.`;
 }
 
 function headToHeadText(d) {
@@ -222,6 +238,7 @@ function headToHeadText(d) {
 
 function idle() {
   el.h2h.textContent = "";
+  el.compare.textContent = "";
   el.flagA.textContent = el.flagB.textContent = "";
   drawLed(el.ledA, null);
   drawLed(el.ledB, null);

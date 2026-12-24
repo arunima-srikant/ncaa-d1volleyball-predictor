@@ -53,6 +53,7 @@
 
       <p class="readout" id="readout" aria-live="polite"></p>
       <p class="history" id="h2h"></p>
+      <p class="history" id="compare"></p>
 
       <div class="controls">
         <fieldset class="segmented" id="venue">
@@ -71,6 +72,23 @@
 
       <p class="status" id="status" role="status" aria-live="polite"></p>
       <datalist id="team-list"></datalist>
+    </section>
+
+    <section class="prose" aria-labelledby="read-title">
+      <h2 id="read-title">How to read the scoreboard</h2>
+      <p>Each number is the model's estimate of the chance that team wins the match, based on how both teams have played so far. A team shown at 70% is expected to win about 7 of every 10 matches like this one, and to lose the other 3. It is a probability, not a guarantee.</p>
+      <p>The bar under the numbers shows the same split. When the two sides are within 3 points of each other, the board says <em>too close to call</em>. The venue setting matters because teams win more often at home, so move it to see how much.</p>
+    </section>
+
+    <section class="prose" aria-labelledby="why-two">
+      <h2 id="why-two">Why do the two models give different numbers?</h2>
+      <p>Think of two analysts who are handed the same stat sheet and asked who will win. Both are good, and they will usually land close together, but they reason differently, so the numbers are rarely identical.</p>
+      <ul class="explain">
+        <li><strong>Logistic regression</strong> works like a scoring checklist. It gives every statistic a fixed weight (a better rating adds this much, a hot streak adds that much), adds everything up and turns the total into a percentage. It is steady and easy to follow, and it changes smoothly when the inputs change.</li>
+        <li><strong>XGBoost</strong> works like a long chain of yes-or-no questions: is the rating gap above this level, and is the team on a streak, and is the match at home? Combining hundreds of small decision trees lets it notice that a stat can matter in one situation and not in another. That flexibility can find real patterns, and it can also overreact to a quirk.</li>
+      </ul>
+      <p>Over the 19,361 matches in the test, both picked the winner 76.7% of the time, so neither is the &ldquo;right&rdquo; one. Logistic regression has a very small edge in how well calibrated its percentages are, which is why it is the default. In the 2025&ndash;26 matches they landed within 5 points of each other about 85% of the time. They drift furthest apart early in the season, when ratings are least settled, and in evenly matched games rather than lopsided ones.</p>
+      <p><strong>How to use that.</strong> If both models give a team a similar chance, trust the number more. If they differ by several points, the data supports more than one reading, so treat the match as less certain than either single number suggests. The line under the scoreboard points this out for whatever matchup you pick.</p>
     </section>
 
     <section class="prose" aria-labelledby="how-title">
@@ -95,7 +113,14 @@
           <tbody><tr><td colspan="6">Loading the scores&hellip;</td></tr></tbody>
         </table>
       </div>
-      <p class="note">Correct is how often the favored team won. ROC-AUC measures how well a model ranks winners above losers (1 is perfect, 0.5 is a coin flip). Log loss and Brier score judge the probabilities themselves, and lower is better.</p>
+      <dl class="glossary">
+        <dt>Correct</dt><dd>How often the team given the higher chance actually won. For comparison, always picking the home team is right about 59% of the time.</dd>
+        <dt>ROC-AUC</dt><dd>Pick one match a team won and one it lost. This is how often the model gave the winner the higher chance. 1.0 is perfect and 0.5 is a coin flip.</dd>
+        <dt>Log loss</dt><dd>Grades the percentages, not just the picks. Saying 90% and being wrong costs much more than saying 60% and being wrong. Lower is better.</dd>
+        <dt>Brier score</dt><dd>Another grade for the percentages: the average squared gap between the stated chance and what happened. Lower is better.</dd>
+        <dt>Elo rating</dt><dd>A single strength number for each team that rises after a win and falls after a loss, by more for an upset or a lopsided score.</dd>
+        <dt>Held-out season</dt><dd>A season the model was not allowed to see while learning. Scoring on these shows how it would do on matches it has never met.</dd>
+      </dl>
       <dl class="facts" id="facts"></dl>
     </section>
 

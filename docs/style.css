@@ -234,3 +234,17 @@ footer p { margin: 0 0 0.5rem; max-width: var(--measure); }
 .more[hidden] { display: none; }
 #match-table td:nth-child(3) { text-align: left; }
 #match-table th:nth-child(3) { text-align: left; }
+
+/* ---- plain-language explanations ---- */
+.explain { max-width: var(--measure); margin: 0 0 1rem; padding-left: 1.25rem; }
+.explain li { margin-bottom: 0.6rem; padding-left: 0.25rem; }
+.glossary { display: grid; grid-template-columns: max-content 1fr; gap: 0.5rem 1.5rem; max-width: 46rem; margin: 1rem 0; font-size: 0.9375rem; }
+.glossary dt { font-weight: 700; }
+.glossary dd { margin: 0; color: var(--muted); }
+.guide { background: #fff; border: 1px solid var(--rule); border-radius: 8px; padding: 1rem 1.25rem; max-width: 46rem; }
+.guide h2 { font-size: 1.1rem; }
+.guide ul { margin: 0.5rem 0 0; padding-left: 1.25rem; }
+.guide li { margin-bottom: 0.4rem; }
+.lookfor { max-width: var(--measure); margin: 0 0 0.5rem; font-size: 0.9375rem; }
+.lookfor strong { font-weight: 700; }
+@media (max-width: 640px) { .glossary { grid-template-columns: 1fr; gap: 0.1rem; } .glossary dd { margin-bottom: 0.6rem; } }
