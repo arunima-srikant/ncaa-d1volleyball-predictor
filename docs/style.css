@@ -248,3 +248,33 @@ footer p { margin: 0 0 0.5rem; max-width: var(--measure); }
 .lookfor { max-width: var(--measure); margin: 0 0 0.5rem; font-size: 0.9375rem; }
 .lookfor strong { font-weight: 700; }
 @media (max-width: 640px) { .glossary { grid-template-columns: 1fr; gap: 0.1rem; } .glossary dd { margin-bottom: 0.6rem; } }
+
+/* ---- why this prediction ---- */
+.why { margin-top: 1.25rem; }
+.why[hidden] { display: none; }
+.why h2 { margin: 0 0 0.5rem; font-size: 1.3rem; }
+.why-lede { margin: 0 0 1rem; max-width: 70ch; }
+.push-key { display: flex; justify-content: space-between; gap: 1rem; font-size: 0.8125rem; font-weight: 600; margin-bottom: 0.4rem; padding-left: calc(min(14rem, 36%) + 0.75rem); padding-right: calc(4.5rem + 0.75rem); }
+.key-a { color: var(--amber); } .key-b { color: var(--ice); }
+.pushes { list-style: none; margin: 0; padding: 0; }
+.pushes li { display: grid; grid-template-columns: min(14rem, 36%) 1fr 4.5rem; gap: 0.75rem; align-items: center; padding: 0.45rem 0; border-top: 1px solid #3b4551; }
+.p-name { font-weight: 600; font-size: 0.9375rem; }
+.p-name small { display: block; font-weight: 400; color: var(--on-board-muted); font-size: 0.8125rem; line-height: 1.3; }
+.p-track { position: relative; height: 14px; background: #2b333d; border-radius: 2px; }
+.p-track::after { content: ""; position: absolute; left: 50%; top: -3px; bottom: -3px; width: 2px; margin-left: -1px; background: var(--on-board); }
+.p-bar { position: absolute; top: 2px; bottom: 2px; display: block; border-radius: 2px; }
+.bar-a { right: 50%; background: var(--amber); }
+.bar-b { left: 50%; background: var(--ice); }
+.p-val { font-variant-numeric: tabular-nums; font-weight: 700; text-align: right; font-size: 0.9375rem; white-space: nowrap; }
+.val-a { color: var(--amber); } .val-b { color: var(--ice); }
+.toggle { margin-top: 1rem; font: inherit; font-size: 0.9375rem; padding: 0.45rem 0.9rem; background: transparent; color: var(--on-board); border: 1px solid #6b7785; border-radius: 4px; cursor: pointer; }
+.toggle:hover { background: #343d49; }
+.board .table-wrap { max-width: none; }
+.board table.stats th, .board table.stats td { border-bottom-color: #3b4551; }
+.board table.stats thead th { border-bottom-color: var(--on-board); }
+.why-note { margin: 1rem 0 0; color: var(--on-board-muted); font-size: 0.875rem; max-width: 70ch; }
+@media (max-width: 640px) {
+  .pushes li { grid-template-columns: 1fr 4.2rem; row-gap: 0.3rem; }
+  .p-track { grid-column: 1 / -1; grid-row: 2; }
+  .push-key { padding: 0; }
+}

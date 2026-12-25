@@ -20,6 +20,7 @@ from fastapi import FastAPI, HTTPException
 from fastapi.middleware.cors import CORSMiddleware
 from pydantic import BaseModel, ConfigDict, Field
 
+from vbpredict.explain import explain
 from vbpredict.predictor import Predictor, UnknownTeamError
 from vbpredict.train import MODEL_NAMES
 
@@ -38,11 +39,34 @@ class PredictRequest(BaseModel):
         "Home", description="Where `team` plays. 'Home' means `team` is at home.")
 
 
+class FactorResult(BaseModel):
+    key: str
+    label: str
+    description: str
+    push: float = Field(description="Percentage points of win probability for `team` "
+                                    "(negative favors the opponent)")
+
+
+class DetailResult(BaseModel):
+    label: str = Field(description="The statistic, e.g. 'rating'")
+    group: str
+    team_value: float | None = Field(description="`team`'s own number, if the statistic has one")
+    opponent_value: float | None
+    push: float
+
+
+class Explanation(BaseModel):
+    baseline: float = Field(0.5, description="Reference point: an even match")
+    groups: list[FactorResult] = Field(description="Plain-language groups, largest effect first")
+    details: list[DetailResult] = Field(description="The individual statistics with the largest effect")
+
+
 class ModelResult(BaseModel):
     win_probability: float = Field(description="Chance that `team` wins, both views averaged")
     favorite: str
     team_view: float
     opponent_view: float
+    explanation: Explanation
 
 
 class HeadToHead(BaseModel):
@@ -66,6 +90,16 @@ def _origins() -> list[str]:
     if raw is None:
         return list(DEFAULT_CORS_ORIGINS)
     return [o.strip() for o in raw.split(",") if o.strip()]
+
+
+def _explanation(predictor: Predictor, result) -> Explanation:
+    e = explain(predictor, result.team, result.opponent, result.location, result.model)
+    return Explanation(
+        groups=[FactorResult(key=g.key, label=g.label, description=g.description, push=g.push)
+                for g in e.groups],
+        details=[DetailResult(label=d.label, group=d.group, team_value=d.team_value,
+                              opponent_value=d.opponent_value, push=d.push) for d in e.details],
+    )
 
 
 def create_app(predictor: Predictor | None = None) -> FastAPI:
@@ -124,7 +158,8 @@ def create_app(predictor: Predictor | None = None) -> FastAPI:
             season_context=(p.report.get("serving") or {}).get("state_season", ""),
             head_to_head=HeadToHead(**p.head_to_head(request.team, request.opponent)),
             models={m: ModelResult(win_probability=r.win_probability, favorite=r.favorite,
-                                   team_view=r.team_view, opponent_view=r.opponent_view)
+                                   team_view=r.team_view, opponent_view=r.opponent_view,
+                                   explanation=_explanation(p, r))
                     for m, r in results.items()},
         )
 

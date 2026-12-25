@@ -132,3 +132,20 @@ def test_serving_requirements_agree_with_the_full_pins():
     full, serve = pins("requirements.txt"), pins("requirements-serve.txt")
     assert serve
     assert {k: full.get(k) for k in serve} == serve
+
+
+def test_predict_explains_each_model(client, predictor):  # noqa: F811
+    a, b = predictor.teams[0], predictor.teams[6]
+    body = client.post("/predict", json={"team": a, "opponent": b, "location": "Home"}).json()
+    for result in body["models"].values():
+        ex = result["explanation"]
+        assert ex["baseline"] == 0.5 and len(ex["groups"]) == 8 and ex["details"]
+        move = (result["win_probability"] - 0.5) * 100
+        assert sum(g["push"] for g in ex["groups"]) == pytest.approx(move, abs=1e-6)
+
+
+def test_front_end_draws_the_explanation():
+    from pathlib import Path
+    docs = Path(__file__).parents[1] / "docs"
+    assert 'id="pushes"' in (docs / "index.html").read_text()
+    assert "renderWhy" in (docs / "app.js").read_text()

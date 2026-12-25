@@ -43,6 +43,7 @@ flowchart LR
 - **Features.** 72 inputs known before a match: Elo rating, recent form, season statistics, head-to-head record, schedule and rest, each also expressed as a difference between the two teams.
 - **Training.** Logistic regression and XGBoost. The last training season of each fold is held out for early stopping and for choosing the decision threshold.
 - **Serving.** Training saves each team's state at the start of the next season (the same code that builds training features, run on one extra placeholder match per team), so predictions use exactly the training logic. The API averages the model's answer from each team's side, so swapping the teams always gives the mirror result.
+- **Explanations.** Each prediction comes with a breakdown of what pushed it toward which team: coefficient times standardized value for logistic regression and SHAP values for XGBoost, rolled up into eight plain-language groups (team rating, home court, recent form and so on). The pushes add up exactly to the move from an even 50% to the final probability.
 - **Front end.** Plain HTML, CSS and JavaScript on GitHub Pages. No build step and no framework.
 - **Automation.** GitHub Actions runs the tests and builds the container on every push, and checks weekly for a new season of data.
 
@@ -110,6 +111,7 @@ src/vbpredict/
   features.py          one function per feature group; switches for each fix
   train.py             walk-forward evaluation, final models, artifacts
   experiments.py       the step-by-step impact table and the Elo K sweep
+  explain.py           per-prediction breakdown (logistic coefficients, XGBoost SHAP)
   serving.py           next-season team state and head-to-head table
   predictor.py         loads the bundle and answers predictions
   api.py               FastAPI app (/predict, /teams, /model-info, /health)

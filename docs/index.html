@@ -74,6 +74,25 @@
       <datalist id="team-list"></datalist>
     </section>
 
+    <section class="board why" id="why" aria-labelledby="why-title" hidden>
+      <h2 id="why-title">Why this prediction</h2>
+      <p class="why-lede" id="why-lede"></p>
+      <div class="push-key" aria-hidden="true"><span class="key-a" id="key-a"></span><span class="key-b" id="key-b"></span></div>
+      <ul class="pushes" id="pushes"></ul>
+      <button type="button" class="toggle" id="why-toggle" aria-expanded="false" aria-controls="why-details">Show the individual stats</button>
+      <div id="why-details" hidden>
+        <div class="table-wrap">
+          <table class="stats">
+            <caption class="visually-hidden">Individual statistics with the largest effect</caption>
+            <thead><tr><th scope="col">Statistic</th><th scope="col" id="th-a"></th><th scope="col" id="th-b"></th><th scope="col">Push</th></tr></thead>
+            <tbody id="why-rows"></tbody>
+          </table>
+        </div>
+        <p class="why-note">Many of these statistics move together (a team that attacks a lot also makes more errors, for example), so read each line as a clue, not as a cause. Each line adds up everything the model knows about that statistic.</p>
+      </div>
+      <p class="why-note">Each bar is how many percentage points that group moves the chance, starting from an even match at 50%. The bars add up to the final number. They describe how the model reasons and do not prove why a team will win.</p>
+    </section>
+
     <section class="prose" aria-labelledby="read-title">
       <h2 id="read-title">How to read the scoreboard</h2>
       <p>Each number is the model's estimate of the chance that team wins the match, based on how both teams have played so far. A team shown at 70% is expected to win about 7 of every 10 matches like this one, and to lose the other 3. It is a probability, not a guarantee.</p>

@@ -16,7 +16,7 @@ const AGREE_MARGIN = 0.03;   // models within 3 points of each other: "agree clo
 const $ = (id) => document.getElementById(id);
 const el = { a: $("team-a"), b: $("team-b"), ledA: $("led-a"), ledB: $("led-b"),
   flagA: $("flag-a"), flagB: $("flag-b"), fillA: $("fill-a"), fillB: $("fill-b"),
-  readout: $("readout"), h2h: $("h2h"), compare: $("compare"), status: $("status"), swap: $("swap"),
+  readout: $("readout"), h2h: $("h2h"), compare: $("compare"), why: $("why"), status: $("status"), swap: $("swap"),
   venueHome: $("venue-home"), venueAway: $("venue-away"), list: $("team-list") };
 
 const state = { teams: [], requestId: 0, last: null, timer: null };
@@ -144,6 +144,7 @@ function clearResult() {
   clearTimeout(state.timer);
   idle();
   el.readout.textContent = "";
+  el.why.hidden = true;
 }
 
 async function predict() {
@@ -210,6 +211,61 @@ function render() {
   el.readout.append(main, second);
   el.h2h.textContent = headToHeadText(d);
   el.compare.textContent = compareText(d);
+  renderWhy(d, model);
+}
+
+// ---------- why this prediction ----------
+function pts(x) { return Math.abs(x).toFixed(1); }
+function statValue(v) {
+  if (v === null || v === undefined) return "\u2013";
+  const a = Math.abs(v);
+  return a >= 100 ? Math.round(v).toLocaleString() : a >= 1 ? v.toFixed(2) : v.toFixed(3);
+}
+
+function renderWhy(d, model) {
+  const ex = d.models[model].explanation;
+  el.why.hidden = false;
+  $("key-a").textContent = `\u2190 Favors ${d.team}`;
+  $("key-b").textContent = `Favors ${d.opponent} \u2192`;
+  $("th-a").textContent = d.team;
+  $("th-b").textContent = d.opponent;
+
+  const top = ex.groups[0], next = ex.groups[1];
+  const who = (g) => (g.push >= 0 ? d.team : d.opponent);
+  let lede = `Explained for ${MODEL_NAMES[model]}. Starting from an even match (50%), the biggest factor is ` +
+    `${top.label.toLowerCase()}, which moves the chance ${pts(top.push)} points toward ${who(top)}.`;
+  if (Math.abs(next.push) >= 1) {
+    lede += ` Next is ${next.label.toLowerCase()}, ${pts(next.push)} points toward ${who(next)}.`;
+  }
+  $("why-lede").textContent = lede;
+
+  const scale = Math.max(...ex.groups.map((g) => Math.abs(g.push)), 1);
+  const list = $("pushes");
+  list.replaceChildren();
+  for (const g of ex.groups) {
+    const li = document.createElement("li");
+    const toA = g.push >= 0;
+    const share = (Math.abs(g.push) / scale) * 50;
+    const none = Math.abs(g.push) < 0.05;
+    li.setAttribute("aria-label", none ? `${g.label}: no effect`
+      : `${g.label}: favors ${toA ? d.team : d.opponent} by ${pts(g.push)} points`);
+    li.innerHTML = `<span class="p-name">${g.label}<small>${g.description}</small></span>` +
+      `<span class="p-track" aria-hidden="true"><i class="p-bar ${toA ? "bar-a" : "bar-b"}" style="width:${share}%"></i></span>` +
+      `<span class="p-val ${none ? "" : toA ? "val-a" : "val-b"}" aria-hidden="true">${none ? "none" : (toA ? "\u2190 " : "") + pts(g.push) + (toA ? "" : " \u2192")}</span>`;
+    list.append(li);
+  }
+
+  const rows = $("why-rows");
+  rows.replaceChildren();
+  for (const x of ex.details) {
+    const tr = document.createElement("tr");
+    const label = x.label.charAt(0).toUpperCase() + x.label.slice(1);
+    const push = Math.abs(x.push) < 0.05 ? "none" : `${pts(x.push)} \u2192 ${x.push >= 0 ? d.team : d.opponent}`;
+    for (const c of [label, statValue(x.team_value), statValue(x.opponent_value), push]) {
+      const td = document.createElement("td"); td.textContent = c; tr.append(td);
+    }
+    rows.append(tr);
+  }
 }
 
 // One plain sentence on how far apart the two models are for this matchup.
@@ -318,6 +374,12 @@ el.swap.addEventListener("click", () => {
   predict();
 });
 document.querySelectorAll('input[name="venue"]').forEach((r) => r.addEventListener("change", predict));
+$("why-toggle").addEventListener("click", () => {
+  const open = $("why-details").hidden;
+  $("why-details").hidden = !open;
+  $("why-toggle").setAttribute("aria-expanded", String(open));
+  $("why-toggle").textContent = open ? "Hide the individual stats" : "Show the individual stats";
+});
 document.querySelectorAll('input[name="model"]').forEach((r) => r.addEventListener("change", render));
 
 start();
