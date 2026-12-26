@@ -16,7 +16,7 @@ const AGREE_MARGIN = 0.03;   // models within 3 points of each other: "agree clo
 const $ = (id) => document.getElementById(id);
 const el = { a: $("team-a"), b: $("team-b"), ledA: $("led-a"), ledB: $("led-b"),
   flagA: $("flag-a"), flagB: $("flag-b"), fillA: $("fill-a"), fillB: $("fill-b"),
-  readout: $("readout"), h2h: $("h2h"), compare: $("compare"), why: $("why"), status: $("status"), swap: $("swap"),
+  readout: $("readout"), h2h: $("h2h"), compare: $("compare"), roster: $("roster"), why: $("why"), status: $("status"), swap: $("swap"),
   venueHome: $("venue-home"), venueAway: $("venue-away"), list: $("team-list") };
 
 const state = { teams: [], requestId: 0, last: null, timer: null };
@@ -211,6 +211,7 @@ function render() {
   el.readout.append(main, second);
   el.h2h.textContent = headToHeadText(d);
   el.compare.textContent = compareText(d);
+  el.roster.textContent = rosterText(d);
   renderWhy(d, model);
 }
 
@@ -268,6 +269,17 @@ function renderWhy(d, model) {
   }
 }
 
+// How much of the previous season's scoring is back on each roster (blank when unknown).
+function rosterText(d) {
+  const [start] = String(d.season_context).split("-");
+  const prev = `${Number(start) - 1}\u2013${String(start).slice(2)}`;
+  const share = (r) => (r && r.returning_points !== null ? `${Math.round(r.returning_points * 100)}%` : null);
+  const a = share(d.roster.team), b = share(d.roster.opponent);
+  if (a && b) return `${d.team} returns ${a} of its ${prev} points, ${d.opponent} ${b}.`;
+  if (a || b) return `${a ? d.team : d.opponent} returns ${a || b} of its ${prev} points. The other team's roster is not available.`;
+  return "";
+}
+
 // One plain sentence on how far apart the two models are for this matchup.
 function compareText(d) {
   const lr = d.models.logreg.win_probability, xg = d.models.xgboost.win_probability;
@@ -295,6 +307,7 @@ function headToHeadText(d) {
 function idle() {
   el.h2h.textContent = "";
   el.compare.textContent = "";
+  el.roster.textContent = "";
   el.flagA.textContent = el.flagB.textContent = "";
   drawLed(el.ledA, null);
   drawLed(el.ledB, null);

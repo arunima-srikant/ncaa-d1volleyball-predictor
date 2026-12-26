@@ -76,12 +76,18 @@ class HeadToHead(BaseModel):
     since: str = Field(description="First season in the data, e.g. 2020-2021")
 
 
+class RosterTurnover(BaseModel):
+    returning_points: float | None = Field(description="Share of last season's points scored by players who are back")
+    returning_sets: float | None = Field(description="Share of last season's sets played by players who are back")
+
+
 class PredictResponse(BaseModel):
     team: str
     opponent: str
     location: str
     season_context: str = Field(description="The season the ratings are set up for")
     head_to_head: HeadToHead
+    roster: dict[str, RosterTurnover] = Field(description="Roster turnover for `team` and `opponent`")
     models: dict[str, ModelResult]
 
 
@@ -157,6 +163,8 @@ def create_app(predictor: Predictor | None = None) -> FastAPI:
             team=request.team, opponent=request.opponent, location=request.location,
             season_context=(p.report.get("serving") or {}).get("state_season", ""),
             head_to_head=HeadToHead(**p.head_to_head(request.team, request.opponent)),
+            roster={"team": RosterTurnover(**p.roster_turnover(request.team)),
+                    "opponent": RosterTurnover(**p.roster_turnover(request.opponent))},
             models={m: ModelResult(win_probability=r.win_probability, favorite=r.favorite,
                                    team_view=r.team_view, opponent_view=r.opponent_view,
                                    explanation=_explanation(p, r))

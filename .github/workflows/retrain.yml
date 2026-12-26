@@ -46,6 +46,7 @@ jobs:
         if: steps.check.outputs.new_data == 'true' || inputs.force
         run: |
           python -m vbpredict.data
+          python -m vbpredict.player_data
           python -m vbpredict.train
           python -m vbpredict.export
 

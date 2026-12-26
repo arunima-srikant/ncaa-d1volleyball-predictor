@@ -111,6 +111,15 @@ class Predictor:
             raise ValueError(f"features without a value: {list(row.columns[row.isna().any()])}")
         return row
 
+    def roster_turnover(self, team: str) -> dict:
+        """Share of last season's points and sets played that is back this season,
+        or None for each when the model does not use it or the team has no figure."""
+        self._check_team(team)
+        row = self.state.loc[team]
+        known = "ret_known" in row.index and bool(row["ret_known"])
+        return {"returning_points": float(row["ret_pts"]) if known else None,
+                "returning_sets": float(row["ret_sets"]) if known else None}
+
     def head_to_head(self, team: str, opponent: str) -> dict:
         """How often the two teams have met in the data, and who won."""
         self._check_team(team)

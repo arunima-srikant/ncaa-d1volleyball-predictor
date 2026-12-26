@@ -306,7 +306,11 @@ def main() -> None:
 
     names = [f["filename"] for f in manifest["files"]]
     matches = clean_matches(load_matches(cfg.paths.raw_dir, names))
-    table = build_features(matches, cfg.features)
+    returning = None
+    if cfg.features.returning_production:
+        from vbpredict.player_data import load_returning
+        returning = load_returning(cfg)
+    table = build_features(matches, cfg.features, returning)
     columns = table.model_columns
     print(f"{len(table.frame):,} rows, {len(columns)} model columns, "
           f"seasons {sorted(table.frame['season'].unique().tolist())}")
@@ -320,8 +324,15 @@ def main() -> None:
         "commit_sha": manifest["commit_sha"], "rows": int(len(table.frame)),
         "files": {f["filename"]: f["sha256"] for f in manifest["files"]},
     }
+    if returning is not None:
+        from vbpredict.player_data import read_player_manifest
+        players = read_player_manifest(cfg)
+        data_info["players"] = {
+            "roster_repo": players["roster_repo"], "roster_commit_sha": players["roster_commit_sha"],
+            "seasons": players["seasons"],
+        }
     # What the app needs to predict matches that have not been played yet.
-    state = build_state(matches, cfg.features)
+    state = build_state(matches, cfg.features, returning=returning)
     serving = {"state": state, "h2h": build_h2h(matches), "season": next_season_label(matches["season"].max())}
     path = save_artifacts(cfg.paths.artifacts_dir, final, evaluation, columns, cfg, data_info, serving)
 

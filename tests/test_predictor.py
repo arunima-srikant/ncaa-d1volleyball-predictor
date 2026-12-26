@@ -115,3 +115,7 @@ def test_head_to_head_is_zero_for_teams_that_never_met(predictor):
                   if x != y and (x, y) not in predictor._h2h), None)
     if never:  # the small fixture may have every pair
         assert predictor.head_to_head(*never)["games"] == 0
+
+
+def test_a_predictor_without_the_feature_reports_no_roster_turnover(predictor):
+    assert predictor.roster_turnover(predictor.teams[0]) == {"returning_points": None, "returning_sets": None}

@@ -53,6 +53,7 @@
 
       <p class="readout" id="readout" aria-live="polite"></p>
       <p class="history" id="h2h"></p>
+      <p class="history" id="roster"></p>
       <p class="history" id="compare"></p>
 
       <div class="controls">
@@ -106,7 +107,7 @@
         <li><strong>Logistic regression</strong> works like a scoring checklist. It gives every statistic a fixed weight (a better rating adds this much, a hot streak adds that much), adds everything up and turns the total into a percentage. It is steady and easy to follow, and it changes smoothly when the inputs change.</li>
         <li><strong>XGBoost</strong> works like a long chain of yes-or-no questions: is the rating gap above this level, and is the team on a streak, and is the match at home? Combining hundreds of small decision trees lets it notice that a stat can matter in one situation and not in another. That flexibility can find real patterns, and it can also overreact to a quirk.</li>
       </ul>
-      <p>Over the 19,361 matches in the test, both picked the winner 76.7% of the time, so neither is the &ldquo;right&rdquo; one. Logistic regression has a very small edge in how well calibrated its percentages are, which is why it is the default. In the 2025&ndash;26 matches they landed within 5 points of each other about 85% of the time. They drift furthest apart early in the season, when ratings are least settled, and in evenly matched games rather than lopsided ones.</p>
+      <p>Over the 19,361 matches in the test, both picked the winner 76.8% of the time, so neither is the &ldquo;right&rdquo; one. Logistic regression has a very small edge in how well calibrated its percentages are, which is why it is the default. In the 2025&ndash;26 matches they landed within 5 points of each other about 80% of the time. They drift furthest apart early in the season, when ratings are least settled, and in evenly matched games rather than lopsided ones.</p>
       <p><strong>How to use that.</strong> If both models give a team a similar chance, trust the number more. If they differ by several points, the data supports more than one reading, so treat the match as less certain than either single number suggests. The line under the scoreboard points this out for whatever matchup you pick.</p>
     </section>
 
@@ -114,7 +115,8 @@
       <h2 id="how-title">How it works</h2>
       <ol>
         <li><strong>Match results.</strong> Every Division I match from 2020&ndash;21 onward comes from the open <a href="https://github.com/JeffreyRStevens/ncaavolleyballr">ncaavolleyballr</a> data.</li>
-        <li><strong>Team strength.</strong> Each team has an Elo rating that moves after every match, more for a lopsided result. Recent form, hitting percentage, head-to-head record and other numbers add up to <span id="n-features">72</span> inputs.</li>
+        <li><strong>Team strength.</strong> Each team has an Elo rating that moves after every match, more for a lopsided result. Recent form, hitting percentage, head-to-head record and other numbers add up to <span id="n-features">78</span> inputs.</li>
+        <li><strong>Roster turnover.</strong> A team that has lost most of last year&rsquo;s scorers is a different team, even with the same name. For each team the model knows what share of last season&rsquo;s points and sets played came from players who are on this year&rsquo;s roster.</li>
         <li><strong>Two models.</strong> Logistic regression and XGBoost each turn those inputs into a win probability. Switch between them above.</li>
         <li><strong>Both sides of the net.</strong> The model answers from each team's point of view and the two answers are averaged, so swapping the teams always gives the mirror result.</li>
       </ol>
@@ -145,7 +147,7 @@
 
     <section class="prose" aria-labelledby="limits-title">
       <h2 id="limits-title">What it can't know</h2>
-      <p>Ratings come from match results alone. Roster changes, transfers and injuries are not in the data, so a team that changed a lot over the offseason can be rated too high or too low, especially early in a season.</p>
+      <p>Ratings come mostly from match results. Roster turnover helps with the offseason, but it only counts who left and who is back: where incoming transfers or freshmen will rank, injuries and lineup changes during the season are not in the data. A team that changed a lot can still be rated too high or too low, especially early in a season.</p>
       <p>The ratings are set to the start of the 2026&ndash;27 season. Like every past offseason in the training data, they shrink a quarter of the way back toward average. Rest days are assumed equal, and a head-to-head record counts only if the teams met since 2020.</p>
       <p>Most pairs of teams have never met since 2020, and for those that have, it is usually once. The models give head-to-head record very little weight and lean on ratings and form, so a prediction for teams that have never met is as reliable as any other.</p>
       <p>A 70% favorite still loses about three times in ten. Treat the numbers as odds.</p>

@@ -16,19 +16,20 @@ Each season from 2022-23 to 2025-26 was predicted using only earlier seasons (wa
 
 | Model | Winner picked correctly | ROC-AUC | Log loss | Brier |
 |---|---|---|---|---|
-| Logistic regression | 76.7% | 0.849 | 0.473 | 0.156 |
-| XGBoost | 76.7% | 0.846 | 0.478 | 0.158 |
+| Logistic regression | 76.8% | 0.851 | 0.471 | 0.156 |
+| XGBoost | 76.8% | 0.848 | 0.476 | 0.157 |
 
 Each match counts once, using the average of the two teams' points of view. The [model monitor](https://arunima-srikant.github.io/ncaa-d1volleyball-predictor/monitor.html) also shows calibration (a team given 80% wins about 80% of the time), accuracy by how far into the season a match falls, and a replay of every 2025-26 match.
 
-The numbers have limits worth knowing. Accuracy is lower early in a season (about 74% over a team's first three matches, about 78% later), because ratings carry over from last year before roster changes show up. The models see match results only, not rosters, injuries or transfers.
+The numbers have limits worth knowing. Accuracy is lower early in a season (about 75% over a team's first three matches, about 77% to 78% later), because ratings carry over from last year before much has been played. Roster turnover helps with that, but the models still do not know who the incoming transfers and freshmen are, or about injuries and lineup changes during the season.
 
 ## Architecture
 
 ```mermaid
 flowchart LR
-    A[ncaavolleyballr<br/>match CSVs on GitHub] -->|vbpredict.data<br/>pinned to a commit| B[data/raw]
-    B -->|prepare + features| C[72 pre-match features]
+    A[ncaavolleyballr<br/>match and player CSVs] -->|vbpredict.data<br/>pinned to a commit| B[data/raw]
+    A2[Sports-Roster-Data<br/>preseason rosters] -->|vbpredict.player_data<br/>pinned to a commit| B
+    B -->|prepare + features| C[78 pre-match features]
     C -->|walk-forward<br/>evaluation| D[metrics and<br/>track record]
     C -->|train final<br/>models| E[model bundle]
     E -->|vbpredict.export| F[model/<br/>committed, ~5 MB]
@@ -40,7 +41,7 @@ flowchart LR
 ```
 
 - **Data.** Match results come from the open [ncaavolleyballr](https://github.com/JeffreyRStevens/ncaavolleyballr) project. The pipeline tracks the latest data and records the exact commit and a checksum of every file, so each trained model can be traced to the data behind it.
-- **Features.** 72 inputs known before a match: Elo rating, recent form, season statistics, head-to-head record, schedule and rest, each also expressed as a difference between the two teams.
+- **Features.** 78 inputs known before a match: Elo rating, recent form, season statistics, head-to-head record, schedule, and roster turnover (the share of last season's points and sets played that comes from players on this year's preseason roster), each also expressed as a difference between the two teams. Players are matched between the stats and roster files by name, and teams through their players. As a check, 78% of last year's freshmen are on this year's roster against 16% of last year's seniors.
 - **Training.** Logistic regression and XGBoost. The last training season of each fold is held out for early stopping and for choosing the decision threshold.
 - **Serving.** Training saves each team's state at the start of the next season (the same code that builds training features, run on one extra placeholder match per team), so predictions use exactly the training logic. The API averages the model's answer from each team's side, so swapping the teams always gives the mirror result.
 - **Explanations.** Each prediction comes with a breakdown of what pushed it toward which team: coefficient times standardized value for logistic regression and SHAP values for XGBoost, rolled up into eight plain-language groups (team rating, home court, recent form and so on). The pushes add up exactly to the move from an even 50% to the final probability.
@@ -58,10 +59,13 @@ I ported the thesis features faithfully first, then fixed problems one at a time
 | Fill missing values with training-only medians | 0.853 | 0.850 |
 | Update Elo once per match (K = 32) | 0.852 | 0.849 |
 | Tune Elo K on the first two seasons only (K = 64) | 0.853 | 0.850 |
+| Add roster turnover from player and roster data | 0.854 | 0.852 |
 
 - **Running totals never reset between seasons.** Features such as career kills grew from a median of 377 to 6,707 over the data, so early folds saw values far outside what they were trained on. Logistic regression suffered most, and dropping them was the big win.
 - **Elo was applied twice per match** in the original code, which doubled the effective step size. A single update with K = 64 reproduces the thesis ratings exactly (checked to 1e-12). K was then chosen using only the seasons before the first test season, so the choice does not leak into the scores.
 - **Medians for missing values** are now computed from training data only and saved for the API.
+
+Roster turnover is a small, real gain: it improves log loss by about 0.002 in both models (95% interval excludes zero in a match bootstrap), helps in three of the four test seasons and hurts in none, and is largest in a team's first six matches. It is worth showing on the page more than it is worth in accuracy.
 
 Head-to-head history is shown on the page but carries little weight in the models. Only about 16% of team pairs have met since 2020, and for those the median is one match.
 
@@ -78,9 +82,10 @@ pytest
 Requires Python 3.10 or newer (CI uses 3.14).
 
 ```bash
-python -m vbpredict.data      # download the match data (pinned to a commit, with checksums)
-python -m vbpredict.train     # evaluate, train, write artifacts/ (about 2 minutes)
-python -m vbpredict.export    # copy the serving bundle to model/ and the site data to docs/data/
+python -m vbpredict.data         # download the match data (pinned to a commit, with checksums)
+python -m vbpredict.player_data  # download player stats and rosters (also pinned)
+python -m vbpredict.train        # evaluate, train, write artifacts/ (about 2 minutes)
+python -m vbpredict.export       # copy the serving bundle to model/ and the site data to docs/data/
 
 uvicorn vbpredict.api:create_app --factory --reload   # API at http://127.0.0.1:8000/docs
 ```
@@ -112,6 +117,8 @@ src/vbpredict/
   train.py             walk-forward evaluation, final models, artifacts
   experiments.py       the step-by-step impact table and the Elo K sweep
   explain.py           per-prediction breakdown (logistic coefficients, XGBoost SHAP)
+  players.py           match players and teams, measure returning production
+  player_data.py       download player stats and rosters
   serving.py           next-season team state and head-to-head table
   predictor.py         loads the bundle and answers predictions
   api.py               FastAPI app (/predict, /teams, /model-info, /health)
@@ -132,4 +139,4 @@ Dockerfile, render.yaml
 
 ## Data and credit
 
-Match data: [ncaavolleyballr](https://github.com/JeffreyRStevens/ncaavolleyballr) by Jeffrey R. Stevens (MIT license). Code: MIT, see `LICENSE`.
+Match and player data: [ncaavolleyballr](https://github.com/JeffreyRStevens/ncaavolleyballr) by Jeffrey R. Stevens (MIT license). Rosters: [Sports-Roster-Data/womens-volleyball](https://github.com/Sports-Roster-Data/womens-volleyball) (University of Maryland, Sports Data Analysis and Visualization). Code: MIT, see `LICENSE`.

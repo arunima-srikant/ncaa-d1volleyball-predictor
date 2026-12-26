@@ -1,5 +1,5 @@
 {
-  "trained_at": "2026-12-24T16:28:21+00:00",
+  "trained_at": "2026-12-26T19:14:04+00:00",
   "data": {
     "source_repo": "JeffreyRStevens/ncaavolleyballr",
     "ref": "main",
@@ -12,6 +12,19 @@
       "wvb_teammatch_div1_2023.csv": "61dafbeb34371db1b2a01942d5b176004219735143660275f6d93843e5870926",
       "wvb_teammatch_div1_2024.csv": "933253d5b166ab2fa42d83339dbc3bf8d2b7dcb99d8258b745c46817e1000122",
       "wvb_teammatch_div1_2025.csv": "dba0ab502062026a41b9fd33a557b1c65248eebe2e814dab73d19f37ccd8aac9"
+    },
+    "players": {
+      "roster_repo": "Sports-Roster-Data/womens-volleyball",
+      "roster_commit_sha": "259045ed05bb27f0fcd57a067fbb89ddc7c72522",
+      "seasons": [
+        "2020-21",
+        "2021-22",
+        "2022-23",
+        "2023-24",
+        "2024-25",
+        "2025-26",
+        "2026-27"
+      ]
     }
   },
   "features": [
@@ -85,6 +98,12 @@
     "conf_avg_elo",
     "elo_vs_conf",
     "game_num",
+    "ret_pts",
+    "ret_sets",
+    "opp_ret_pts",
+    "opp_ret_sets",
+    "ret_pts_diff",
+    "ret_sets_diff",
     "loc_Home",
     "loc_Neutral"
   ],
@@ -98,16 +117,17 @@
     ],
     "validation_season": "2025-2026",
     "thresholds": {
-      "logreg": 0.48,
+      "logreg": 0.52,
       "xgboost": 0.48
     },
-    "xgboost_trees": 645
+    "xgboost_trees": 799
   },
   "feature_options": {
     "drop_count_features": true,
     "train_only_medians": true,
     "elo_single_update": true,
-    "elo_k": 64.0
+    "elo_k": 64.0,
+    "returning_production": true
   },
   "serving": {
     "state_season": "2026-2027",
@@ -124,10 +144,10 @@
         ],
         "threshold": 0.49,
         "n": 10008,
-        "roc_auc": 0.8258529866754079,
+        "roc_auc": 0.8258530266114845,
         "accuracy": 0.7416067146282974,
-        "log_loss": 0.5105632015728758,
-        "brier": 0.17054219263098339
+        "log_loss": 0.510563222928469,
+        "brier": 0.17054220080112562
       },
       {
         "model": "xgboost",
@@ -136,13 +156,13 @@
         "train_seasons": [
           "2020-2021"
         ],
-        "threshold": 0.52,
+        "threshold": 0.53,
         "n": 10008,
-        "roc_auc": 0.8231176849088274,
-        "accuracy": 0.7415067945643485,
-        "log_loss": 0.5164574886693459,
-        "brier": 0.17230125180688755,
-        "trees": 495
+        "roc_auc": 0.8212870351201054,
+        "accuracy": 0.738709032773781,
+        "log_loss": 0.5176630236499907,
+        "brier": 0.1729751565831388,
+        "trees": 516
       },
       {
         "model": "logreg",
@@ -154,10 +174,10 @@
         ],
         "threshold": 0.51,
         "n": 10016,
-        "roc_auc": 0.8633802928094602,
-        "accuracy": 0.7759584664536742,
-        "log_loss": 0.4580929576016792,
-        "brier": 0.15072673038492623
+        "roc_auc": 0.8650728722223358,
+        "accuracy": 0.7769568690095847,
+        "log_loss": 0.4556396526012264,
+        "brier": 0.14973088604357035
       },
       {
         "model": "xgboost",
@@ -169,11 +189,11 @@
         ],
         "threshold": 0.5,
         "n": 10016,
-        "roc_auc": 0.858731939440027,
-        "accuracy": 0.7716653354632588,
-        "log_loss": 0.46644946685035593,
-        "brier": 0.1533307490821592,
-        "trees": 545
+        "roc_auc": 0.8616709072193756,
+        "accuracy": 0.7789536741214057,
+        "log_loss": 0.4628651822922455,
+        "brier": 0.15166778563408706,
+        "trees": 552
       },
       {
         "model": "logreg",
@@ -184,12 +204,12 @@
           "2021-2022",
           "2022-2023"
         ],
-        "threshold": 0.46,
+        "threshold": 0.47,
         "n": 10000,
-        "roc_auc": 0.86288544,
-        "accuracy": 0.7802,
-        "log_loss": 0.46017183973847753,
-        "brier": 0.15080821754341706
+        "roc_auc": 0.8637081600000001,
+        "accuracy": 0.7817,
+        "log_loss": 0.45891136730170456,
+        "brier": 0.15031360834122812
       },
       {
         "model": "xgboost",
@@ -200,13 +220,13 @@
           "2021-2022",
           "2022-2023"
         ],
-        "threshold": 0.45,
+        "threshold": 0.48,
         "n": 10000,
-        "roc_auc": 0.85982054,
-        "accuracy": 0.7748,
-        "log_loss": 0.46517554241186115,
-        "brier": 0.1525925762388637,
-        "trees": 647
+        "roc_auc": 0.8595563799999999,
+        "accuracy": 0.7757,
+        "log_loss": 0.46546939433363205,
+        "brier": 0.15273237868236497,
+        "trees": 679
       },
       {
         "model": "logreg",
@@ -218,12 +238,12 @@
           "2022-2023",
           "2023-2024"
         ],
-        "threshold": 0.49,
+        "threshold": 0.48,
         "n": 8698,
-        "roc_auc": 0.859544784255687,
-        "accuracy": 0.771096803862957,
-        "log_loss": 0.46348300336633086,
-        "brier": 0.15300359176040923
+        "roc_auc": 0.8618075235115352,
+        "accuracy": 0.7716716486548632,
+        "log_loss": 0.460091684763527,
+        "brier": 0.15171943337619442
       },
       {
         "model": "xgboost",
@@ -235,29 +255,29 @@
           "2022-2023",
           "2023-2024"
         ],
-        "threshold": 0.46,
+        "threshold": 0.54,
         "n": 8698,
-        "roc_auc": 0.8582119215487145,
-        "accuracy": 0.7693722694872385,
-        "log_loss": 0.4660501952740787,
-        "brier": 0.15366108263483588,
-        "trees": 602
+        "roc_auc": 0.8607912285848835,
+        "accuracy": 0.7717866176132444,
+        "log_loss": 0.4622658815525813,
+        "brier": 0.1522476162276112,
+        "trees": 681
       }
     ],
     "pooled": {
       "logreg": {
         "n": 38722,
-        "roc_auc": 0.8531362476077358,
-        "accuracy": 0.7670833118124064,
-        "log_loss": 0.47340191997688336,
-        "brier": 0.15638067795962277
+        "roc_auc": 0.8543482738448761,
+        "accuracy": 0.7678580651825836,
+        "log_loss": 0.47168004345364917,
+        "brier": 0.1557069008612284
       },
       "xgboost": {
         "n": 38722,
-        "roc_auc": 0.8499663601267671,
-        "accuracy": 0.7641650741180724,
-        "log_loss": 0.47895574684129244,
-        "brier": 0.15811738985684304
+        "roc_auc": 0.8509738983197952,
+        "accuracy": 0.7661019575435153,
+        "log_loss": 0.47756602932722764,
+        "brier": 0.1575800180973731
       }
     }
   },
@@ -281,7 +301,7 @@
     }
   },
   "versions": {
-    "python": "3.14.11",
+    "python": "3.14.7",
     "pandas": "3.1.2",
     "numpy": "2.5.5",
     "scikit-learn": "1.10.0",

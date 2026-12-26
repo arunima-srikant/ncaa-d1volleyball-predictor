@@ -104,11 +104,26 @@ COUNT_FEATURES = [
 ] + ["kills_diff", "errors_diff", "aces_diff", "assists_diff", "digs_diff"]
 
 
+# Roster turnover: the share of last season's points (and sets played) scored by
+# players who are on this season's preseason roster. Switched on with
+# FeatureOptions.returning_production; built from player files, see players.py.
+RETURNING_FEATURES = [
+    "ret_pts", "ret_sets", "opp_ret_pts", "opp_ret_sets", "ret_pts_diff", "ret_sets_diff",
+]
+# A team with no figure (the first season in the data has no season before it, and a
+# few teams are missing from the roster files) gets this typical share. It is a fixed
+# number, not a fitted one, so a first training fold with no figures at all still works.
+RETURNING_NEUTRAL = 0.6
+
+
 def model_feature_names(options: FeatureOptions) -> list[str]:
     """The features a model trains on, given the options."""
+    names = list(ALL_FEATURES)
     if options.drop_count_features:
-        return [f for f in ALL_FEATURES if f not in COUNT_FEATURES]
-    return list(ALL_FEATURES)
+        names = [f for f in names if f not in COUNT_FEATURES]
+    if options.returning_production:
+        names += RETURNING_FEATURES
+    return names
 
 
 @dataclass(frozen=True)
@@ -138,6 +153,26 @@ def opponent_value(df: pd.DataFrame, col: str) -> np.ndarray:
 
 def _add_opponent(df: pd.DataFrame, col: str, name: str | None = None) -> None:
     df[name or f"opp_{col}"] = opponent_value(df, col)
+
+
+def add_returning_production(df: pd.DataFrame, returning: pd.DataFrame) -> pd.DataFrame:
+    """Add each team's returning-production share, the opponent's, and the gap.
+
+    `returning` has season, team, ret_pts, ret_sets (see players.returning_production).
+    Gaps in a share become RETURNING_NEUTRAL; a gap between two teams is 0 unless
+    both have a real figure. `ret_known` marks the real ones (used when serving)."""
+    table = returning.drop_duplicates(["season", "team"]).set_index(["season", "team"])
+    own = pd.MultiIndex.from_arrays([df["season"], df["team"]])
+    opp = pd.MultiIndex.from_arrays([df["season"], df["opp_clean"]])
+    for stat in ("ret_pts", "ret_sets"):
+        mine = table[stat].reindex(own).to_numpy(dtype=float)
+        theirs = table[stat].reindex(opp).to_numpy(dtype=float)
+        df[f"{stat}_diff"] = np.where(np.isnan(mine) | np.isnan(theirs), 0.0, mine - theirs)
+        df[stat] = np.where(np.isnan(mine), RETURNING_NEUTRAL, mine)
+        df[f"opp_{stat}"] = np.where(np.isnan(theirs), RETURNING_NEUTRAL, theirs)
+        if stat == "ret_pts":
+            df["ret_known"] = (~np.isnan(mine)).astype(float)
+    return df
 
 
 # --- feature groups ---------------------------------------------------------
@@ -430,10 +465,16 @@ def add_location_dummies(df: pd.DataFrame) -> tuple[pd.DataFrame, list[str]]:
 
 # --- assembling -------------------------------------------------------------
 def build_raw_features(
-    matches: pd.DataFrame, options: FeatureOptions = FeatureOptions()
+    matches: pd.DataFrame, options: FeatureOptions = FeatureOptions(),
+    returning: pd.DataFrame | None = None,
 ) -> tuple[pd.DataFrame, list[str]]:
     """All feature groups, applied in the thesis order. Returns the table and the
-    location column names. Nothing is dropped or filled yet."""
+    location column names. Nothing is dropped or filled yet.
+
+    `returning` (season, team, ret_pts, ret_sets) is required when
+    options.returning_production is on."""
+    if options.returning_production and returning is None:
+        raise ValueError("returning_production is on but no returning-production table was given")
     df = matches.copy()
     with warnings.catch_warnings():
         # Many columns are added one at a time; the slowdown is irrelevant here.
@@ -456,6 +497,8 @@ def build_raw_features(
         df = add_streak(df)
         df = add_conference_elo(df)
         df = add_game_number(df)
+        if options.returning_production:
+            df = add_returning_production(df, returning)
         df, location_columns = add_location_dummies(df)
     return df, location_columns
 
@@ -493,10 +536,11 @@ def apply_fill_values(frame: pd.DataFrame, fill_values: dict[str, float]) -> pd.
 
 
 def build_features(
-    matches: pd.DataFrame, options: FeatureOptions = FeatureOptions()
+    matches: pd.DataFrame, options: FeatureOptions = FeatureOptions(),
+    returning: pd.DataFrame | None = None,
 ) -> FeatureTable:
     """Clean matches -> feature table ready for modelling."""
-    raw, location_columns = build_raw_features(matches, options)
+    raw, location_columns = build_raw_features(matches, options, returning)
     finalized = finalize_features(raw, fill_medians=not options.train_only_medians)
     fill_columns = list(NEW_FEATURES) if options.train_only_medians else []
     return FeatureTable(finalized, model_feature_names(options), location_columns, fill_columns)
@@ -513,7 +557,11 @@ def main() -> None:
     if not manifest:
         raise SystemExit("no data found: run  python -m vbpredict.data  first")
     names = [f["filename"] for f in manifest["files"]]
-    table = build_features(clean_matches(load_matches(config.paths.raw_dir, names)), config.features)
+    returning = None
+    if config.features.returning_production:
+        from vbpredict.player_data import load_returning
+        returning = load_returning(config)
+    table = build_features(clean_matches(load_matches(config.paths.raw_dir, names)), config.features, returning)
     print(f"{len(table.frame):,} rows, {len(table.model_columns)} model columns")
 
 

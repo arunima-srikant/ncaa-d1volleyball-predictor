@@ -1,4 +1,5 @@
 import pytest
+from vbpredict.explain import GROUPS
 from fastapi.testclient import TestClient
 
 from vbpredict.api import DEFAULT_CORS_ORIGINS, create_app
@@ -139,7 +140,7 @@ def test_predict_explains_each_model(client, predictor):  # noqa: F811
     body = client.post("/predict", json={"team": a, "opponent": b, "location": "Home"}).json()
     for result in body["models"].values():
         ex = result["explanation"]
-        assert ex["baseline"] == 0.5 and len(ex["groups"]) == 8 and ex["details"]
+        assert ex["baseline"] == 0.5 and len(ex["groups"]) == len(GROUPS) and ex["details"]
         move = (result["win_probability"] - 0.5) * 100
         assert sum(g["push"] for g in ex["groups"]) == pytest.approx(move, abs=1e-6)
 

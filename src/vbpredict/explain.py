@@ -35,6 +35,7 @@ GROUPS: dict[str, tuple[str, str]] = {
     "serve_defense": ("Serving and defense", "Aces and digs per set."),
     "venue": ("Home court", "Where the match is played and how each team does at home and away."),
     "h2h": ("Head-to-head", "How these two teams have done against each other."),
+    "roster": ("Returning players", "How much of last season's scoring and playing time is back this year."),
 }
 
 # Base statistic -> (group, plain name). Prefixes "opp_" and suffix "_diff" are
@@ -55,6 +56,7 @@ _BASE = {
     "aces_per_set": ("serve_defense", "aces per set"), "digs_per_set": ("serve_defense", "digs per set"),
     "home_winrate": ("venue", "home win rate"), "away_winrate": ("venue", "away win rate"),
     "h2h_win_rate": ("h2h", "head-to-head win rate"),
+    "ret_pts": ("roster", "returning scoring"), "ret_sets": ("roster", "returning playing time"),
 }
 # Difference features: name -> (group, plain name of the gap)
 _DIFF = {
@@ -65,6 +67,7 @@ _DIFF = {
     "set_win_rate_diff": ("record", "set win rate"), "set_margin_diff": ("record", "average set margin"),
     "adj_hit_pct_diff": ("attack", "hitting vs. opponent's defense"),
     "h2h_win_rate_diff": ("h2h", "head-to-head win rate"),
+    "ret_pts_diff": ("roster", "returning scoring"), "ret_sets_diff": ("roster", "returning playing time"),
     "season_win_rate_diff": ("record", "season win rate"), "consistency_diff": ("record", "consistency of set margins"),
     "cum_win_rate_diff": ("record", "win rate since 2020"), "kills_per_set_diff": ("attack", "kills per set"),
     "errors_per_set_diff": ("attack", "errors per set"), "aces_per_set_diff": ("serve_defense", "aces per set"),

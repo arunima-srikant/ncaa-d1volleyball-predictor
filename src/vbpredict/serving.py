@@ -40,6 +40,7 @@ OWN_COLUMNS = [
     "conf_avg_elo", "elo_vs_conf", "game_num",
 ]
 STATE_COLUMNS = ["conference", *OWN_COLUMNS]
+RETURNING_STATE_COLUMNS = ["ret_pts", "ret_sets", "ret_known"]  # only when returning_production is on
 
 # "opp_x" features are the opponent's own number; most are named opp_ + base.
 _OPP_BASE_EXCEPTIONS = {
@@ -88,12 +89,14 @@ def next_season_label(season: str) -> str:
 def build_state(
     matches: pd.DataFrame, options: FeatureOptions = FeatureOptions(),
     season: str | None = None, date: pd.Timestamp | str | None = None,
+    returning: pd.DataFrame | None = None,
 ) -> pd.DataFrame:
     """Each active team's features at its next match, one row per team.
 
     `season` defaults to the season after the latest one in the data (so the
     offseason Elo decay applies) and `date` to the day after the last match.
-    A team is active if it played in the latest season."""
+    A team is active if it played in the latest season. `returning` is needed when
+    options.returning_production is on; it should hold a row for the season served."""
     latest = matches["season"].max()
     season = season or next_season_label(latest)
     date = pd.Timestamp(date) if date is not None else matches["date"].max() + pd.Timedelta(days=1)
@@ -111,9 +114,10 @@ def build_state(
     placeholders["match_key"] = PLACEHOLDER_OPPONENT + "|" + placeholders["team"]
 
     combined = pd.concat([matches, placeholders], ignore_index=True)
-    raw, _ = build_raw_features(combined, options)
+    raw, _ = build_raw_features(combined, options, returning)
     state = raw[raw["match_key"].str.startswith(PLACEHOLDER_OPPONENT)]
-    return state.set_index("team")[STATE_COLUMNS].sort_index()
+    columns = STATE_COLUMNS + (RETURNING_STATE_COLUMNS if options.returning_production else [])
+    return state.set_index("team")[columns].sort_index()
 
 
 def build_h2h(matches: pd.DataFrame) -> pd.DataFrame:
@@ -148,6 +152,13 @@ def assemble_features(
         elif name in DIFF_FEATURES:
             base = DIFF_FEATURES[name]
             f[name] = float(team[base]) - float(opponent[base])
+
+    if "ret_pts" in team.index:  # roster turnover, when the model uses it
+        both = bool(team["ret_known"]) and bool(opponent["ret_known"])
+        for stat in ("ret_pts", "ret_sets"):
+            f[stat] = float(team[stat])
+            f[f"opp_{stat}"] = float(opponent[stat])
+            f[f"{stat}_diff"] = float(team[stat]) - float(opponent[stat]) if both else 0.0
 
     pressure = opponent["cum_errors_prev"] / (
         opponent["cum_kills_prev"] + opponent["cum_errors_prev"] + 1e-6

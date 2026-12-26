@@ -58,3 +58,12 @@ features:
   train_only_medians: true    # fill gaps with medians from training seasons only (no test leakage)
   elo_single_update: true     # update Elo once per match, not once per row (thesis updated twice)
   elo_k: 64                   # Elo step size; chosen on the two seasons before the first test season
+  returning_production: true  # share of last season's points that is back, from player stats and rosters
+
+players:
+  # Preseason rosters; player-season statistics come from the match-data repo above.
+  roster_repo: Sports-Roster-Data/womens-volleyball
+  roster_ref: main
+  roster_folder: data/clean
+  roster_template: "vb_rosters_{season}.csv"            # season looks like 2025-26
+  player_season_template: "wvb_playerseason_div1_{year}.csv"

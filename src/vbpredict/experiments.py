@@ -32,6 +32,7 @@ STEPS: list[tuple[str, dict]] = [
     ("3. + train-only medians", {"train_only_medians": True}),
     ("4. + single Elo update (K=32)", {"elo_single_update": True, "elo_k": 32.0}),
     ("5. + Elo K chosen on early seasons", {"elo_k": None}),  # None: use the configured K
+    ("6. + returning production (players)", {"returning_production": True}),
 ]
 SWEEP_KS = (8, 16, 24, 32, 48, 64, 96, 128)
 
@@ -42,6 +43,8 @@ def variants(final: FeatureOptions | None = None) -> list[tuple[str, FeatureOpti
     options = THESIS
     out = []
     for label, change in STEPS:
+        if change.get("returning_production") and not (final and final.returning_production):
+            continue  # needs the player files, so only when the configuration uses it
         change = dict(change)
         if change.get("elo_k", 0) is None:
             change["elo_k"] = final.elo_k if final is not None else 64.0
@@ -65,8 +68,8 @@ def elo_k_sweep(matches: pd.DataFrame, ks=SWEEP_KS) -> dict[str, object]:
     return {"seasons": seasons, "elo_log_loss": losses}
 
 
-def run_variant(matches: pd.DataFrame, options: FeatureOptions, model_cfg) -> dict:
-    table = build_features(matches, options)
+def run_variant(matches: pd.DataFrame, options: FeatureOptions, model_cfg, returning=None) -> dict:
+    table = build_features(matches, options, returning if options.returning_production else None)
     ev = evaluate_walk_forward(table.frame, table.model_columns, model_cfg, table.fill_columns)
     first = sorted(ev.predictions["season"].unique())[0]
     result = {"options": asdict(options), "rows": int(len(table.frame)),
@@ -106,10 +109,15 @@ def main() -> None:
     names = [f["filename"] for f in manifest["files"]]
     matches = clean_matches(load_matches(cfg.paths.raw_dir, names))
 
+    returning = None
+    if cfg.features.returning_production:
+        from vbpredict.player_data import load_returning
+        returning = load_returning(cfg)
+
     results = {}
     for label, options in variants(cfg.features):
         print(f"running {label} ...", flush=True)
-        results[label] = run_variant(matches, options, cfg.model)
+        results[label] = run_variant(matches, options, cfg.model, returning)
 
     print(format_table(results))
     sweep = elo_k_sweep(matches)

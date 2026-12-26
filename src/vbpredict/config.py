@@ -43,6 +43,11 @@ class PathsConfig:
     model_dir: Path | None = None  # committed bundle that the API serves
     site_data_dir: Path | None = None  # track-record files read by the website
 
+    @property
+    def players_dir(self) -> Path:
+        """Where the roster and player-season files are kept."""
+        return self.raw_dir / "players"
+
 
 def _default_xgboost_params() -> dict[str, Any]:
     # The thesis settings. Early stopping picks the number of trees (<= n_estimators).
@@ -72,6 +77,19 @@ class FeatureOptions:
     train_only_medians: bool = False  # fill gaps with medians from training seasons only
     elo_single_update: bool = False  # update each match's Elo once, not once per row
     elo_k: float = 32.0  # Elo step size
+    returning_production: bool = False  # add the share of last season's points that is back (needs player data)
+
+
+@dataclass(frozen=True)
+class PlayersConfig:
+    """Where the roster files come from. Player-season statistics come from the
+    match-data repository (`data` section) and need no setting of their own."""
+
+    roster_repo: str = "Sports-Roster-Data/womens-volleyball"
+    roster_ref: str = "main"
+    roster_folder: str = "data/clean"
+    roster_template: str = "vb_rosters_{season}.csv"  # season looks like 2025-26
+    player_season_template: str = "wvb_playerseason_div1_{year}.csv"
 
 
 @dataclass(frozen=True)
@@ -80,6 +98,7 @@ class Config:
     paths: PathsConfig
     model: ModelConfig = field(default_factory=ModelConfig)
     features: FeatureOptions = field(default_factory=FeatureOptions)
+    players: PlayersConfig = field(default_factory=PlayersConfig)
 
 
 def _section(raw: dict[str, Any], name: str) -> dict[str, Any]:
@@ -145,7 +164,8 @@ def load_config(path: Path | str = DEFAULT_CONFIG_PATH) -> Config:
     )
 
     return Config(data=data_cfg, paths=paths_cfg, model=_load_model(raw.get("model")),
-                  features=_load_features(raw.get("features")))
+                  features=_load_features(raw.get("features")),
+                  players=_load_players(raw.get("players")))
 
 
 def _load_model(section: Any) -> ModelConfig:
@@ -185,7 +205,7 @@ def _load_features(section: Any) -> FeatureOptions:
     if not isinstance(section, dict):
         raise ConfigError("'features' must be a mapping")
     values: dict[str, Any] = {}
-    for key in ("drop_count_features", "train_only_medians", "elo_single_update"):
+    for key in ("drop_count_features", "train_only_medians", "elo_single_update", "returning_production"):
         if key in section:
             values[key] = _get(section, "features", key, bool)
     if "elo_k" in section:
@@ -193,7 +213,29 @@ def _load_features(section: Any) -> FeatureOptions:
         if isinstance(k, bool) or not isinstance(k, (int, float)) or k <= 0:
             raise ConfigError(f"'features.elo_k' must be a positive number, got {k!r}")
         values["elo_k"] = float(k)
-    unknown = set(section) - {"drop_count_features", "train_only_medians", "elo_single_update", "elo_k"}
+    unknown = set(section) - {"drop_count_features", "train_only_medians", "elo_single_update", "elo_k",
+                                "returning_production"}
     if unknown:
         raise ConfigError(f"unknown 'features' setting(s): {sorted(unknown)}")
     return FeatureOptions(**values)
+
+
+def _load_players(section: Any) -> PlayersConfig:
+    """The 'players' section is optional; anything missing keeps its default."""
+    if section is None:
+        return PlayersConfig()
+    if not isinstance(section, dict):
+        raise ConfigError("'players' must be a mapping")
+    known = {"roster_repo", "roster_ref", "roster_folder", "roster_template", "player_season_template"}
+    unknown = set(section) - known
+    if unknown:
+        raise ConfigError(f"unknown 'players' setting(s): {sorted(unknown)}")
+    values = {key: _get(section, "players", key, str) for key in known if key in section}
+    cfg = PlayersConfig(**values)
+    if cfg.roster_repo.count("/") != 1:
+        raise ConfigError("'players.roster_repo' must look like 'owner/name'")
+    if "{season}" not in cfg.roster_template:
+        raise ConfigError("'players.roster_template' must contain '{season}'")
+    if "{year}" not in cfg.player_season_template:
+        raise ConfigError("'players.player_season_template' must contain '{year}'")
+    return cfg
