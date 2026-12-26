@@ -341,3 +341,8 @@ select.sim-input { appearance: auto; }
   .sim-table .nums { display: block; margin-left: 0; }
 }
 .sim-table th.left { text-align: left; }
+
+/* ---- tournament replay ---- */
+table th.left, table td.left { text-align: left; }
+#year-choice { margin: 0.5rem 0 1rem; }
+.match-cell { text-align: left; white-space: normal; }

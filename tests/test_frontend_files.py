@@ -81,3 +81,26 @@ def test_simulator_copy_matches_the_engine_settings():
     assert f"{REPLICATES} different" in html and f"{SIMS_PER_REPLICATE} times" in html
     js = (DOCS / "simulator.js").read_text()
     assert f"round_robin: [3, {MAX_ROUND_ROBIN_TEAMS}]" in js and f"bracket: [2, {MAX_BRACKET_TEAMS}]" in js
+
+
+def test_tournament_page_is_linked_and_reads_the_exported_replay():
+    html = (DOCS / "tournament.html").read_text()
+    assert 'href="style.css"' in html and 'src="tournament.js"' in html
+    for page in ("index.html", "monitor.html", "simulator.html", "tournament.html"):
+        assert 'href="tournament.html"' in (DOCS / page).read_text()
+    assert "data/tournaments.json" in (DOCS / "tournament.js").read_text()
+
+
+def test_exported_tournament_replay_is_consistent_when_present():
+    import json
+    import pytest
+    path = DOCS / "data" / "tournaments.json"
+    if not path.is_file():
+        pytest.skip("run python -m vbpredict.tournament and export to create it")
+    data = json.loads(path.read_text())
+    assert data["seasons"] and data["summary"]["matches"] > 0
+    for s in data["seasons"]:
+        assert len(s["slots"]) == 64 and len(s["matches"]) == 63
+        assert s["rounds_won"][s["champion"]] == 6
+        total = sum(t["p"] for t in (v[-1] for v in s["simulation"]["blend"].values()))
+        assert abs(total - 1.0) < 1e-6

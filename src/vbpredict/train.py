@@ -341,10 +341,11 @@ def main() -> None:
     save_monitoring(cfg.paths.artifacts_dir / "monitoring", summary, replay_data)
 
     # How uncertain team strengths are, measured on the held-out seasons (for the simulator).
-    from vbpredict.simulate import estimate_strength_spread
-    sim = estimate_strength_spread(evaluation.predictions, table.frame)
+    from vbpredict.simulate import estimate_spreads
+    sim = estimate_spreads(evaluation.predictions, table.frame)
     (cfg.paths.artifacts_dir / "simulation.json").write_text(json.dumps(sim, indent=2), encoding="utf-8")
-    print("team-strength spread (log-odds):", sim["strength_spread"])
+    print("team-strength spread (log-odds), preseason:", sim["strength_spread"],
+          "late season:", sim["strength_spread_late"])
     print(f"saved models and metrics to {path.parent}")
 
 

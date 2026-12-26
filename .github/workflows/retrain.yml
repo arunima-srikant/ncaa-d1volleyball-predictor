@@ -48,6 +48,7 @@ jobs:
           python -m vbpredict.data
           python -m vbpredict.player_data
           python -m vbpredict.train
+          python -m vbpredict.tournament
           python -m vbpredict.export
 
       - name: Run the tests against the new files

@@ -5,5 +5,12 @@
     "xgboost": 0.3648
   },
   "team_seasons": 1348,
-  "basis": "first 10 matches of each team in the held-out seasons"
+  "basis": "first 10 matches of each team in the held-out seasons",
+  "strength_spread_late": {
+    "blend": 0.0694,
+    "logreg": 0.0411,
+    "xgboost": 0.2082
+  },
+  "team_seasons_late": 1265,
+  "basis_late": "matches 21 onward of each team in the held-out seasons"
 }

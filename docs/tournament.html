@@ -1,0 +1,114 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>NCAA tournament replay - NCAA volleyball match predictor</title>
+  <meta name="description" content="What the volleyball models would have said on the eve of each recent NCAA tournament, next to what actually happened.">
+  <link rel="icon" href="data:,">
+  <link rel="stylesheet" href="style.css">
+</head>
+<body>
+  <header class="intro">
+    <nav class="nav" aria-label="Pages">
+      <a href="index.html">Predictor</a>
+      <a href="simulator.html">Simulator</a>
+      <a href="tournament.html" aria-current="page">Tournament replay</a>
+      <a href="monitor.html">Model monitor</a>
+    </nav>
+    <h1>NCAA tournament replay</h1>
+    <p>What would the models have said the night before each recent NCAA tournament, and how did it turn out?</p>
+  </header>
+
+  <main>
+    <section class="guide" aria-labelledby="guide-title">
+      <h2 id="guide-title">How to read this page</h2>
+      <p>For each tournament, the models were set up exactly as they would have been on the eve of the first match: trained only on earlier seasons, with team ratings taken from matches played before the tournament began. Then the real 64-team bracket was played out 50,000 times, and the results are laid next to what happened.</p>
+      <ul>
+        <li><strong>Scorecard</strong> shows how well the models predicted every tournament match, pooled across years.</li>
+        <li><strong>Each year</strong> shows every team&rsquo;s chance of reaching the later rounds, with a check mark where the team actually got there.</li>
+        <li><strong>One tournament is an anecdote.</strong> A 10% chance happens one time in ten, so judge the models on the pooled numbers, not on any single champion.</li>
+      </ul>
+    </section>
+
+    <section class="prose" aria-labelledby="score-title">
+      <h2 id="score-title">Scorecard</h2>
+      <p id="score-intro">Loading the replay&hellip;</p>
+      <dl class="tiles" id="tiles"></dl>
+      <div class="table-wrap">
+        <table id="champs">
+          <caption class="visually-hidden">Each champion and what the models gave it beforehand</caption>
+          <thead><tr><th scope="col">Tournament</th><th scope="col" class="left">Champion</th><th scope="col">Its chance beforehand</th><th scope="col">Its rank</th><th scope="col" class="left">Models&rsquo; favorite</th></tr></thead>
+          <tbody></tbody>
+        </table>
+      </div>
+      <p class="lookfor" id="champ-note"></p>
+    </section>
+
+    <section class="prose" aria-labelledby="year-title">
+      <h2 id="year-title">Replay a tournament</h2>
+      <fieldset class="segmented light" id="year-choice">
+        <legend>Tournament held in December of</legend>
+      </fieldset>
+      <p class="headline" id="headline"></p>
+      <p class="note" id="year-note"></p>
+
+      <div class="table-wrap wide">
+        <table id="teams" class="sim-table">
+          <caption class="visually-hidden">Each team&rsquo;s chance of getting through the rounds, and how far it really got</caption>
+          <thead></thead><tbody></tbody>
+        </table>
+      </div>
+      <button type="button" class="more" id="show-all">Show all 64 teams</button>
+      <p class="lookfor">A check mark means the team really did get that far. Teams are ordered by how far they went. Where a number is high and there is no check mark, or low and there is one, the tournament went against the odds.</p>
+
+      <h3>Biggest upsets</h3>
+      <p class="lookfor">The matches where the winner had the lowest chance beforehand (both models averaged).</p>
+      <ol class="upsets" id="upsets"></ol>
+
+      <h3>Every match</h3>
+      <div class="table-wrap wide">
+        <table id="match-table">
+          <caption class="visually-hidden">Every match of the selected tournament</caption>
+          <thead><tr><th scope="col">Round</th><th scope="col">Match</th><th scope="col" class="left">Score</th><th scope="col">Chance for the winner</th></tr></thead>
+          <tbody></tbody>
+        </table>
+      </div>
+      <button type="button" class="more" id="show-matches">Show every match</button>
+    </section>
+
+    <section class="prose" aria-labelledby="cal-title">
+      <h2 id="cal-title">Did the odds hold up?</h2>
+      <p>Across all the tournaments, every team and every round gives one prediction: &ldquo;this team has a 30% chance of getting through this round.&rdquo; Grouping those by the chance given, here is how often teams really did.</p>
+      <div class="table-wrap">
+        <table id="cal-table">
+          <caption class="visually-hidden">Predicted chance of advancing against how often teams advanced</caption>
+          <thead><tr><th scope="col">Chance given</th><th scope="col">Team-rounds</th><th scope="col">Average given</th><th scope="col">Actually advanced</th></tr></thead>
+          <tbody></tbody>
+        </table>
+      </div>
+      <p class="lookfor" id="cal-note"></p>
+    </section>
+
+    <section class="prose" aria-labelledby="how-title">
+      <h2 id="how-title">How the replay avoids peeking</h2>
+      <ul class="explain">
+        <li><strong>Trained on the past only.</strong> Each tournament uses the models that would have been trained before that season, the same setup as the walk-forward tests on the monitor page.</li>
+        <li><strong>Ratings from before the first match.</strong> Team ratings and form come from matches played before the tournament began, as a snapshot.</li>
+        <li><strong>The real bracket.</strong> The field and bracket are rebuilt from the tournament matches in the data. Seeds are not in the data, so the page does not show them.</li>
+        <li><strong>Home courts.</strong> The first two rounds are played on campus. A host plays those matches at home, and every other match is on a neutral court.</li>
+        <li><strong>A narrow range.</strong> The simulator page draws wide ranges because early in a season ratings are still unsure. By the eve of the tournament they have caught up, so the replay uses the smaller spread measured at that stage. Most of what is left is the luck of single matches.</li>
+      </ul>
+      <p class="note" id="estimated-note"></p>
+      <p>Only the tournaments with a complete 64-team bracket and at least two earlier seasons to train on can be replayed. The 2021 tournament is left out for both reasons.</p>
+    </section>
+  </main>
+
+  <footer>
+    <p>Built by <a href="https://github.com/arunima-srikant">Arunima Srikant</a>. Code and tests are on <a href="https://github.com/arunima-srikant/ncaa-d1volleyball-predictor">GitHub</a>.</p>
+    <p id="data-line"></p>
+  </footer>
+
+  <script src="tournament.js"></script>
+</body>
+</html>

@@ -268,3 +268,34 @@ def test_export_copies_the_simulation_settings_when_present(predictor, tmp_path)
         assert names == set(BUNDLE_FILES) | {"simulation.json"}
     finally:
         (predictor.source_dir / "simulation.json").unlink()
+
+
+def test_late_season_spread_can_differ_from_the_early_one():
+    r = np.random.default_rng(11)
+    rows, frame_rows = [], []
+    for team in range(500):
+        delta = r.normal(0, 0.5)  # a hidden strength error that only shows up in the first 10 matches
+        for g in range(1, 31):
+            base = r.normal(0, 1.0)
+            shift = delta if g <= 10 else 0.0
+            y = int(r.random() < S.sigmoid(base + shift))
+            key = f"{team}_{g}"
+            rows.append({"match_key": key, "team": f"t{team}", "season": "s", "win": y,
+                         "p_logreg": S.sigmoid(base), "p_xgboost": S.sigmoid(base)})
+            frame_rows.append({"match_key": key, "team": f"t{team}", "game_num": g})
+    out = S.estimate_spreads(pd.DataFrame(rows), pd.DataFrame(frame_rows))
+    assert out["strength_spread"]["blend"] == pytest.approx(0.5, abs=0.15)
+    assert out["strength_spread_late"]["blend"] < 0.15
+    assert "21 onward" in out["basis_late"]
+
+
+def test_export_copies_the_tournament_replay_when_present(predictor, tmp_path):  # noqa: F811
+    from vbpredict.export import export_site_data
+    art = tmp_path / "art"
+    (art / "monitoring").mkdir(parents=True)
+    for name in ("summary.json", "replay.json"):
+        (art / "monitoring" / name).write_text("{}")
+    out = tmp_path / "site"
+    assert {p.name for p in export_site_data(art, out)} == {"summary.json", "replay.json"}
+    (art / "tournaments.json").write_text("{}")
+    assert {p.name for p in export_site_data(art, out)} == {"summary.json", "replay.json", "tournaments.json"}

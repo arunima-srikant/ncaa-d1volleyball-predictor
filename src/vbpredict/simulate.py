@@ -53,7 +53,8 @@ def sigmoid(x: np.ndarray) -> np.ndarray:
 
 # --- how much a team's strength is uncertain -------------------------------------
 def estimate_strength_spread(predictions: pd.DataFrame, frame: pd.DataFrame,
-                             max_game: int = 10, min_matches: int = 5) -> dict[str, Any]:
+                             max_game: int = 10, min_matches: int = 5,
+                             min_game: int = 1) -> dict[str, Any]:
     """The typical size of a team's hidden strength error, in log-odds.
 
     For one team in one season, the model's win probabilities p and the real
@@ -61,12 +62,13 @@ def estimate_strength_spread(predictions: pd.DataFrame, frame: pd.DataFrame,
     error, r*r is about v. A team that is really stronger or weaker by d (in
     log-odds) gets r*r about v + d*d*v*v. So over all team-seasons
         spread^2 = sum(r*r - v) / sum(v*v).
-    Only each team's first `max_game` matches count: that is when the model is
-    still working from last season's picture, which is the situation of a
-    simulation that fixes ratings before the season starts.
+    Only matches number `min_game` to `max_game` of each team's season count. The
+    first ten are when the model is still working from last season's picture,
+    which is the situation of a simulation that fixes ratings before the season
+    starts. Later in the season the ratings have caught up and the error shrinks.
     """
     d = predictions.merge(frame[["match_key", "team", "game_num"]], on=["match_key", "team"])
-    d = d[d["game_num"] <= max_game]
+    d = d[(d["game_num"] >= min_game) & (d["game_num"] <= max_game)]
     out: dict[str, Any] = {}
     n_units = 0
     for key in MODEL_KEYS:
@@ -78,8 +80,21 @@ def estimate_strength_spread(predictions: pd.DataFrame, frame: pd.DataFrame,
         n_units = int(len(by))
         s2 = float(((by["r"] ** 2 - by["v"]).sum()) / ((by["v"] ** 2).sum())) if n_units else 0.0
         out[key] = round(float(np.sqrt(max(s2, 0.0))), 4)
+    where = f"first {max_game} matches" if min_game == 1 else f"matches {min_game} onward"
     return {"strength_spread": out, "team_seasons": n_units,
-            "basis": f"first {max_game} matches of each team in the held-out seasons"}
+            "basis": f"{where} of each team in the held-out seasons"}
+
+
+LATE_GAME = 21  # by now a team has played about two thirds of its season
+
+
+def estimate_spreads(predictions: pd.DataFrame, frame: pd.DataFrame) -> dict[str, Any]:
+    """The preseason spread (used by the simulator) and the late-season one
+    (used to replay a tournament from the ratings of its eve)."""
+    early = estimate_strength_spread(predictions, frame)
+    late = estimate_strength_spread(predictions, frame, max_game=999, min_game=LATE_GAME)
+    return {**early, "strength_spread_late": late["strength_spread"],
+            "team_seasons_late": late["team_seasons"], "basis_late": late["basis"]}
 
 
 # --- bracket layout ----------------------------------------------------------------
@@ -194,25 +209,51 @@ def simulate_round_robin(home_win: np.ndarray, spread: float, rng: np.random.Gen
 # --- single elimination ------------------------------------------------------------
 def simulate_bracket(neutral_win: np.ndarray, order: list[int], spread: float,
                      rng: np.random.Generator, replicates: int = REPLICATES,
-                     sims: int = SIMS_PER_REPLICATE) -> dict[str, Any]:
+                     sims: int = SIMS_PER_REPLICATE, slots: np.ndarray | None = None,
+                     hosts: np.ndarray | None = None,
+                     home_win: np.ndarray | None = None) -> dict[str, Any]:
     """`neutral_win[i, j]`: chance that team i beats team j on a neutral court.
-    `order` lists team indices from the best seed to the worst."""
+    `order` lists team indices from the best seed to the worst; the standard
+    seeded layout follows from it. To play a bracket that already exists, pass
+    `slots` (team indices in bracket order, neighbours meet in round one) instead.
+
+    Early rounds of the NCAA tournament are played on campus. For that, pass
+    `hosts` (for each group of four neighbouring slots, the host team's index or
+    -1) and `home_win` (`home_win[i, j]`: chance that i beats j at i's home). In
+    the first two rounds a host plays its matches at home."""
     n = len(order)
-    size = 1 << (n - 1).bit_length()
+    if slots is None:
+        size = 1 << (n - 1).bit_length()
+        layout = bracket_layout(size)
+        slots = np.array([order[s - 1] if s <= n else -1 for s in layout])
+    else:
+        slots = np.asarray(slots)
+        size = len(slots)
+        if size & (size - 1):
+            raise ValueError("a bracket needs a power-of-two number of slots")
     rounds = size.bit_length() - 1
-    layout = bracket_layout(size)
-    slots = np.array([order[s - 1] if s <= n else -1 for s in layout])
     base = logit(neutral_win)
+    base_home = logit(home_win) if home_win is not None else None
+    if hosts is not None:
+        hosts = np.asarray(hosts)
+        if base_home is None or len(hosts) != size // 4:
+            raise ValueError("hosts needs home_win and one host per four slots")
 
     reach = np.zeros((replicates, n, rounds))
     for r in range(replicates):
         delta = rng.normal(0.0, spread, n) if spread > 0 else np.zeros(n)
-        p_all = sigmoid(base + delta[:, None] - delta[None, :])
+        gap = delta[:, None] - delta[None, :]
+        p_all = sigmoid(base + gap)
+        p_home = sigmoid(base_home + gap) if hosts is not None else None
         cur = np.broadcast_to(slots, (sims, size))
         for k in range(rounds):
             a, b = cur[:, 0::2], cur[:, 1::2]
             a_bye, b_bye = a < 0, b < 0
-            p = p_all[np.where(a_bye, 0, a), np.where(b_bye, 0, b)]
+            ia, ib = np.where(a_bye, 0, a), np.where(b_bye, 0, b)
+            p = p_all[ia, ib]
+            if hosts is not None and k < 2:
+                host = hosts[np.arange(a.shape[1]) >> (1 - k)]  # this match's pod host
+                p = np.where(a == host, p_home[ia, ib], np.where(b == host, 1.0 - p_home[ib, ia], p))
             a_takes = ((rng.random(a.shape) < p) | b_bye) & ~a_bye
             cur = np.where(a_takes, a, b)
             reach[r, :, k] = np.bincount(cur.ravel(), minlength=n) / sims

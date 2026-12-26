@@ -5,6 +5,7 @@ Pick two NCAA Division I women's volleyball teams and get each side's chance of 
 **Live site:** https://arunima-srikant.github.io/ncaa-d1volleyball-predictor/
 **Model monitor:** https://arunima-srikant.github.io/ncaa-d1volleyball-predictor/monitor.html
 **Simulator:** https://arunima-srikant.github.io/ncaa-d1volleyball-predictor/simulator.html
+**Tournament replay:** https://arunima-srikant.github.io/ncaa-d1volleyball-predictor/tournament.html
 **API docs:** https://ncaa-d1volleyball-predictor.onrender.com/docs
 
 The API runs on a free Render plan that sleeps when idle, so the first request after a quiet spell can take up to a minute. The page tells you when that is happening.
@@ -34,6 +35,18 @@ The [simulator page](https://arunima-srikant.github.io/ncaa-d1volleyball-predict
 - **Stated assumptions.** Matches are independent, ratings stay fixed, ties are broken at random, and the real schedule of an unplayed season is not in the data, so the season is a hypothetical full round robin.
 
 API: `POST /simulate` with `{"format": "round_robin" | "bracket", "teams": [...]}` (bracket teams in seed order) and `GET /team-info` for teams, conferences and ratings.
+
+## NCAA tournament replay
+
+The [tournament page](https://arunima-srikant.github.io/ncaa-d1volleyball-predictor/tournament.html) replays the 2022 to 2025 NCAA tournaments the way the models would have seen them on the eve of the first match, and sets that beside what happened.
+
+- **No peeking.** Each tournament uses models trained only on earlier seasons (the walk-forward split for that season) and a team snapshot built from matches before the first tournament match (`build_state` with a cut-off date).
+- **The real bracket.** The postseason is tagged inside the opponent's name in the upstream data, which the regular cleaning step does not resolve, so `tournament.py` has its own parser. The 64-team bracket is rebuilt backwards from the final (each team's previous match is a branch) and checked for completeness. Pod hosts are found from who played at home; hosts play rounds one and two at home in the simulation, everything else is on a neutral court.
+- **Two kinds of evidence.** Per-match scores on every tournament match (249 scored matches: 81.5% right for the two models averaged, 82.7% for logistic regression, against 79.9% for always picking the higher-rated team), and simulated odds of each team reaching each round, compared with how far it really got, with a calibration table pooled over all tournaments. One tournament is an anecdote: the champions were given 23%, 11%, 6% and about 1%.
+- **A late-season spread.** The simulator page uses a wide strength spread because ratings are unsure early in a season; the replay uses the spread measured after a team's 20th match (about 0.04 to 0.19 in log-odds), when ratings have caught up.
+- **Gaps are labeled.** The upstream 2025-26 file has no rows for three tournament teams, so their ratings are estimated (middle of the field's 16 lowest-rated teams), the page marks them, and matches they played are left out of the scores.
+
+Run `python -m vbpredict.tournament` after training; `export` copies its output to `docs/data/tournaments.json`.
 
 ## Architecture
 
@@ -130,6 +143,7 @@ src/vbpredict/
   experiments.py       the step-by-step impact table and the Elo K sweep
   explain.py           per-prediction breakdown (logistic coefficients, XGBoost SHAP)
   simulate.py          Monte Carlo seasons and brackets, with strength-uncertainty ranges
+  tournament.py        rebuild past NCAA brackets and replay them without peeking
   players.py           match players and teams, measure returning production
   player_data.py       download player stats and rosters
   serving.py           next-season team state and head-to-head table

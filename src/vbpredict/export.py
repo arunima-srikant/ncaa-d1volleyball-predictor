@@ -47,11 +47,13 @@ def export_bundle(artifacts_dir: Path | str, model_dir: Path | str) -> list[Path
 OPTIONAL_BUNDLE_FILES = ("simulation.json",)
 
 SITE_FILES = ("summary.json", "replay.json")
+OPTIONAL_SITE_FILES = ("tournaments.json",)  # written by python -m vbpredict.tournament
 
 
 def export_site_data(artifacts_dir: Path | str, site_data_dir: Path | str) -> list[Path]:
     """Copy the track-record files the website reads into docs/data/."""
-    src, dst = Path(artifacts_dir) / "monitoring", Path(site_data_dir)
+    art = Path(artifacts_dir)
+    src, dst = art / "monitoring", Path(site_data_dir)
     missing = [n for n in SITE_FILES if not (src / n).is_file()]
     if missing:
         raise FileNotFoundError(f"missing {missing} in {src}; run  python -m vbpredict.train  first")
@@ -60,6 +62,10 @@ def export_site_data(artifacts_dir: Path | str, site_data_dir: Path | str) -> li
     for name in SITE_FILES:
         shutil.copyfile(src / name, dst / name)
         written.append(dst / name)
+    for name in OPTIONAL_SITE_FILES:
+        if (art / name).is_file():
+            shutil.copyfile(art / name, dst / name)
+            written.append(dst / name)
     return written
 
 
