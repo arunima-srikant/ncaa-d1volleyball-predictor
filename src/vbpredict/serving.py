@@ -177,3 +177,47 @@ def assemble_features(
 
 def h2h_lookup(h2h: pd.DataFrame) -> dict[tuple[str, str], tuple[int, int]]:
     return {(r.team, r.opponent): (int(r.wins), int(r.games)) for r in h2h.itertuples()}
+
+
+def assemble_many(
+    state: pd.DataFrame, teams: list[str], opponents: list[str],
+    h2h: dict[tuple[str, str], tuple[int, int]], location: str,
+    location_columns: list[str], rest_diff: float = 0.0,
+) -> pd.DataFrame:
+    """`assemble_features` for many matchups at once: row k is teams[k] playing
+    opponents[k]. The same formulas on whole columns instead of one row at a
+    time, so a 64-team field (about 4,000 pairings) takes milliseconds. A test
+    checks that every row equals what `assemble_features` gives."""
+    if location not in LOCATIONS:
+        raise ValueError(f"location must be one of {LOCATIONS}, got {location!r}")
+    a = state.loc[teams].reset_index(drop=True)
+    b = state.loc[opponents].reset_index(drop=True)
+    f: dict[str, pd.Series | np.ndarray] = {}
+    for name in ALL_FEATURES:
+        if name in OWN_COLUMNS:
+            f[name] = a[name].astype(float)
+        elif name in OPP_FEATURES:
+            f[name] = b[OPP_FEATURES[name]].astype(float)
+        elif name in DIFF_FEATURES:
+            base = DIFF_FEATURES[name]
+            f[name] = a[base].astype(float) - b[base].astype(float)
+
+    if "ret_pts" in a.columns:  # roster turnover, when the model uses it
+        both = a["ret_known"].astype(bool) & b["ret_known"].astype(bool)
+        for stat in ("ret_pts", "ret_sets"):
+            f[stat] = a[stat].astype(float)
+            f[f"opp_{stat}"] = b[stat].astype(float)
+            f[f"{stat}_diff"] = (a[stat].astype(float) - b[stat].astype(float)).where(both, 0.0)
+
+    errors, kills = b["cum_errors_prev"].astype(float), b["cum_kills_prev"].astype(float)
+    pressure = errors / (kills + errors + 1e-6)
+    f["adj_hit_pct"] = a["cum_hit_pct_prev"].astype(float) - pressure
+    f["adj_hit_pct_diff"] = f["adj_hit_pct"] - b["cum_hit_pct_prev"].astype(float)
+    mine = np.array([_h2h_rate(h2h, t, o) for t, o in zip(teams, opponents)], dtype=float)
+    theirs = np.array([_h2h_rate(h2h, o, t) for t, o in zip(teams, opponents)], dtype=float)
+    f["h2h_win_rate"], f["opp_h2h_win_rate"] = mine, theirs
+    f["h2h_win_rate_diff"] = mine - theirs
+    f["rest_diff"] = np.full(len(teams), float(rest_diff))
+    for col in location_columns:
+        f[col] = np.full(len(teams), 1.0 if col == f"loc_{location}" else 0.0)
+    return pd.DataFrame(f)

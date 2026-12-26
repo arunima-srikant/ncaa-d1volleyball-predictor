@@ -35,8 +35,16 @@ def export_bundle(artifacts_dir: Path | str, model_dir: Path | str) -> list[Path
         target.parent.mkdir(parents=True, exist_ok=True)
         shutil.copyfile(src / name, target)
         written.append(target)
+    for name in OPTIONAL_BUNDLE_FILES:
+        if (src / name).is_file():
+            shutil.copyfile(src / name, dst / name)
+            written.append(dst / name)
     return written
 
+
+# Copied when present (older training runs did not write it); the simulator
+# falls back to a default spread without it.
+OPTIONAL_BUNDLE_FILES = ("simulation.json",)
 
 SITE_FILES = ("summary.json", "replay.json")
 

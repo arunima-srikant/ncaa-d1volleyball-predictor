@@ -1,0 +1,145 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Season and bracket simulator - NCAA volleyball match predictor</title>
+  <meta name="description" content="Play a conference season or a single-elimination bracket thousands of times with the volleyball match models, and see each team's odds with a range.">
+  <link rel="icon" href="data:,">
+  <link rel="stylesheet" href="style.css">
+</head>
+<body>
+  <header class="intro">
+    <nav class="nav" aria-label="Pages">
+      <a href="index.html">Predictor</a>
+      <a href="simulator.html" aria-current="page">Simulator</a>
+      <a href="monitor.html">Model monitor</a>
+    </nav>
+    <h1>Season and bracket simulator</h1>
+    <p>Pick a conference or any group of teams, and play a season or a tournament thousands of times to see who comes out on top, and how sure that is.</p>
+  </header>
+
+  <main>
+    <section class="guide" aria-labelledby="guide-title">
+      <h2 id="guide-title">How to read this page</h2>
+      <p>The predictor page gives the odds for one match. This page strings many matches together. Each run plays out every match with a virtual dice roll weighted by the model&rsquo;s odds, then writes down what happened. Doing that 50,000 times shows how often each team finishes first or wins the bracket.</p>
+      <ul>
+        <li><strong>The big number</strong> is the share of runs where it happened, such as &ldquo;finishes first in 71% of runs&rdquo;.</li>
+        <li><strong>The bar and the range</strong> show how sure that number is. The line through the bar covers 90% of the plausible values, so a long line means the model cannot pin the number down.</li>
+        <li><strong>The model switch</strong> lets you see each model on its own. The default averages the two.</li>
+      </ul>
+    </section>
+
+    <section class="board sim-setup" aria-labelledby="setup-title">
+      <h2 id="setup-title" class="visually-hidden">Set up a simulation</h2>
+
+      <fieldset class="segmented" id="format">
+        <legend>What do you want to simulate?</legend>
+        <label><input type="radio" name="format" value="round_robin" checked><span>A conference season</span></label>
+        <label><input type="radio" name="format" value="bracket"><span>A bracket</span></label>
+      </fieldset>
+      <p class="sim-help" id="format-help"></p>
+
+      <div class="sim-pick">
+        <div class="pick">
+          <label class="name-label" for="conf-select">Fill from a conference</label>
+          <select id="conf-select" class="sim-input"></select>
+        </div>
+        <div class="pick">
+          <label class="name-label" for="add-team">Add a team</label>
+          <div class="add-row">
+            <input id="add-team" class="sim-input" list="team-list" autocomplete="off" spellcheck="false" placeholder="Start typing a team">
+            <button type="button" class="sim-btn" id="add-btn">Add</button>
+          </div>
+        </div>
+      </div>
+
+      <div class="quick" id="quick" hidden>
+        <span class="quick-label">Or start from the best-rated teams:</span>
+        <button type="button" class="sim-btn" data-top="8">Top 8</button>
+        <button type="button" class="sim-btn" data-top="16">Top 16</button>
+        <button type="button" class="sim-btn" data-top="32">Top 32</button>
+        <button type="button" class="sim-btn" data-top="64">Top 64</button>
+        <button type="button" class="sim-btn" id="by-rating">Order by rating</button>
+      </div>
+
+      <p class="field-count" id="field-count" aria-live="polite"></p>
+      <ol class="field" id="field"></ol>
+
+      <div class="sim-actions">
+        <button type="button" class="run" id="run">Simulate</button>
+        <p class="status" id="status" role="status" aria-live="polite"></p>
+      </div>
+      <datalist id="team-list"></datalist>
+    </section>
+
+    <section class="prose results" id="results" aria-labelledby="results-title" hidden>
+      <h2 id="results-title">Results</h2>
+      <p class="status-light" id="run-line"></p>
+
+      <fieldset class="segmented light" id="model-choice">
+        <legend>Odds from</legend>
+        <label><input type="radio" name="model-choice" value="blend" checked><span>Both models averaged</span></label>
+        <label><input type="radio" name="model-choice" value="logreg"><span>Logistic regression</span></label>
+        <label><input type="radio" name="model-choice" value="xgboost"><span>XGBoost</span></label>
+      </fieldset>
+
+      <p class="headline" id="headline"></p>
+      <p class="note" id="model-gap"></p>
+
+      <div class="table-wrap wide">
+        <table id="result-table" class="sim-table">
+          <caption class="visually-hidden" id="table-caption"></caption>
+          <thead></thead>
+          <tbody></tbody>
+        </table>
+      </div>
+      <button type="button" class="more" id="show-all" hidden></button>
+      <p class="lookfor" id="lookfor"></p>
+    </section>
+
+    <section class="prose" aria-labelledby="what-title">
+      <h2 id="what-title">What is being simulated</h2>
+      <p>Imagine the season being replayed on paper. For every match, a die weighted by the model&rsquo;s odds decides the winner. Add up the wins, rank the teams, and write down the order. Then erase it and play the whole season again, 50,000 times. If a team finishes first in 35,000 of those, its chance is 70%.</p>
+      <ul class="explain">
+        <li><strong>A conference season</strong> is a double round robin: every team plays every other team twice, once at each team&rsquo;s home. The real schedule of an unplayed season is not in the data, so this is a hypothetical full schedule. Real conferences play fewer matches, which adds a little more luck than shown here.</li>
+        <li><strong>A bracket</strong> is single elimination on neutral courts. The best seed meets the worst, the second best meets the second worst, and so on. If the field is not a power of two, the top seeds get byes. Seeds default to the model&rsquo;s own ratings, and you can reorder them.</li>
+        <li><strong>Ties</strong> in the standings are broken at random. Real conferences use head-to-head records and other rules.</li>
+      </ul>
+    </section>
+
+    <section class="prose" aria-labelledby="sure-title">
+      <h2 id="sure-title">How sure are these numbers?</h2>
+      <p>Less than they look. A model that is right about 77% of the time on single matches can still be well off about a whole season, because one mistake about a team repeats in every match it plays. Suppose the model thinks a team is a little stronger than it really is. Then it overrates that team in all 34 matches, and the errors do not cancel out.</p>
+      <p>To show that, the simulator does not just play the season 50,000 times with fixed strengths. It plays it in 200 different &ldquo;worlds&rdquo;. In each world every team&rsquo;s strength is nudged up or down by a small random amount, then the season is played 250 times. The big number is the average over all worlds. The line is the span that covers 90% of them.</p>
+      <p>The size of the nudge is measured, not guessed. It comes from how far each team&rsquo;s real results strayed from the model&rsquo;s expectations over the first ten matches of each season, in seasons the model had not seen. <span id="spread-note"></span></p>
+      <p class="note">A wide line is the honest answer, not a bug. When a favorite&rsquo;s line runs from 35% to 95%, the data supports &ldquo;probably the best&rdquo; but not &ldquo;certainly&rdquo;.</p>
+    </section>
+
+    <section class="prose" aria-labelledby="not-title">
+      <h2 id="not-title">What it leaves out</h2>
+      <ul class="explain">
+        <li><strong>Matches are independent.</strong> Each result depends only on the two teams&rsquo; odds, not on what happened earlier. Real seasons have streaks, injuries and roster changes.</li>
+        <li><strong>Ratings stay fixed.</strong> They are set to the start of the <span class="season-label">next</span> season and do not update as results come in. A team that surprises early would be rated higher by a model that was learning along the way.</li>
+        <li><strong>Conferences are as listed in the latest data.</strong> Teams that changed conferences may appear in their old one, and a few conferences have only a handful of teams in the data.</li>
+        <li><strong>Home court is simplified.</strong> Season runs give each team its home matches, and brackets assume neutral sites. Real tournaments often have a host team.</li>
+      </ul>
+      <p>Treat the output as odds on a model&rsquo;s view of the world, not as a forecast of what will happen.</p>
+      <dl class="glossary">
+        <dt>Run</dt><dd>One simulated season or bracket, from the first match to the champion.</dd>
+        <dt>World</dt><dd>One set of nudged team strengths. Many runs are played inside each world.</dd>
+        <dt>Range</dt><dd>The 90% span of a chance across worlds. The span that holds 90% of the worlds tried, from the 5th to the 95th percentile.</dd>
+        <dt>Seed</dt><dd>A team&rsquo;s ranking going into a bracket. Seed 1 is the best.</dd>
+        <dt>Bye</dt><dd>Advancing without playing a round because the field is not a power of two.</dd>
+      </dl>
+    </section>
+  </main>
+
+  <footer>
+    <p>Built by <a href="https://github.com/arunima-srikant">Arunima Srikant</a>. Code and tests are on <a href="https://github.com/arunima-srikant/ncaa-d1volleyball-predictor">GitHub</a>, and the simulation API has its own <a href="https://ncaa-d1volleyball-predictor.onrender.com/docs">interactive docs</a>.</p>
+    <p id="data-line"></p>
+  </footer>
+
+  <script src="simulator.js"></script>
+</body>
+</html>

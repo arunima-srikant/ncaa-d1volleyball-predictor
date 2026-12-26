@@ -12,6 +12,7 @@ in a container:
 from __future__ import annotations
 
 import os
+from collections import OrderedDict
 from contextlib import asynccontextmanager
 from pathlib import Path
 from typing import Literal
@@ -22,6 +23,7 @@ from pydantic import BaseModel, ConfigDict, Field
 
 from vbpredict.explain import explain
 from vbpredict.predictor import Predictor, UnknownTeamError
+from vbpredict.simulate import MAX_BRACKET_TEAMS, simulate
 from vbpredict.train import MODEL_NAMES
 
 DEFAULT_CORS_ORIGINS = (
@@ -91,6 +93,75 @@ class PredictResponse(BaseModel):
     models: dict[str, ModelResult]
 
 
+class TeamInfo(BaseModel):
+    team: str
+    conference: str = Field(description="Conference in the latest season of the data")
+    rating: float = Field(description="Elo rating going into the next season")
+
+
+class SimulateRequest(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+    format: Literal["round_robin", "bracket"] = Field(
+        description="'round_robin': every team hosts every other team once. "
+                    "'bracket': single elimination, neutral courts.")
+    teams: list[str] = Field(min_length=2, max_length=MAX_BRACKET_TEAMS,
+                             description="The field. For a bracket, in seed order (best first).")
+
+
+class Range(BaseModel):
+    p: float = Field(description="Chance, averaged over plausible team strengths")
+    low: float = Field(description="Lower end of the 90% range")
+    high: float = Field(description="Upper end of the 90% range")
+
+
+class SeasonTeam(BaseModel):
+    team: str
+    conference: str
+    rating: float
+    expected_wins: float
+    wins_low: int = Field(description="Wins: 5% of simulated seasons end below this")
+    wins_high: int = Field(description="Wins: 5% of simulated seasons end above this")
+    expected_place: float
+    place_low: int
+    place_high: int
+    first: Range = Field(description="Chance to finish first")
+    top: Range = Field(description="Chance to finish in the top half")
+    place_probs: list[float] = Field(description="Chance of each finishing place, 1st first")
+
+
+class SeasonResult(BaseModel):
+    games_each: int
+    top_k: int
+    strength_spread: float
+    teams: list[SeasonTeam]
+
+
+class BracketTeam(BaseModel):
+    team: str
+    conference: str
+    rating: float
+    seed: int
+    reach: list[Range] = Field(description="Chance of getting through round 1, 2, ... the last is the title")
+
+
+class BracketResult(BaseModel):
+    rounds: list[str]
+    field_size: int
+    strength_spread: float
+    teams: list[BracketTeam]
+
+
+class SimulateResponse(BaseModel):
+    format: str
+    season_context: str
+    worlds: int = Field(description="Different sets of team strengths tried")
+    runs_per_world: int
+    interval: float
+    spread_basis: str | None
+    models: dict[str, SeasonResult | BracketResult] = Field(
+        description="'blend' (both models averaged), 'logreg' and 'xgboost'")
+
+
 def _origins() -> list[str]:
     raw = os.environ.get("VBPREDICT_CORS_ORIGINS")
     if raw is None:
@@ -135,6 +206,16 @@ def create_app(predictor: Predictor | None = None) -> FastAPI:
     def teams() -> dict[str, list[str]]:
         return {"teams": app.state.predictor.teams}
 
+    @app.get("/team-info")
+    def team_info() -> dict:
+        """Teams with conference and rating, best first, plus the conferences."""
+        info = app.state.predictor.team_info()
+        conferences: dict[str, list[str]] = {}
+        for r in info:
+            conferences.setdefault(r["conference"], []).append(r["team"])
+        return {"teams": [TeamInfo(**r) for r in info],
+                "conferences": dict(sorted(conferences.items()))}
+
     @app.get("/model-info")
     def model_info():
         r = app.state.predictor.report
@@ -170,5 +251,47 @@ def create_app(predictor: Predictor | None = None) -> FastAPI:
                                    explanation=_explanation(p, r))
                     for m, r in results.items()},
         )
+
+    cache: OrderedDict[tuple, dict] = OrderedDict()  # repeat requests are free
+    app.state.simulation_cache = cache
+
+    @app.post("/simulate", response_model=SimulateResponse)
+    def run_simulation(request: SimulateRequest):
+        p: Predictor = app.state.predictor
+        key = (request.format, tuple(request.teams))
+        try:
+            if key not in cache:
+                for t in request.teams:
+                    p._check_team(t)
+                cache[key] = simulate(p, request.format, request.teams)
+                while len(cache) > 128:
+                    cache.popitem(last=False)
+        except UnknownTeamError as err:
+            raise HTTPException(404, detail={"message": str(err), "suggestions": err.suggestions})
+        except ValueError as err:
+            raise HTTPException(422, detail={"message": str(err)})
+        cache.move_to_end(key)
+        raw = cache[key]
+        lookup = {r["team"]: r for r in p.team_info()}
+        names = raw["teams"]
+
+        def label(row: dict) -> dict:
+            team = names[row["index"]]
+            return {**{k: v for k, v in row.items() if k != "index"}, "team": team,
+                    "conference": lookup[team]["conference"], "rating": lookup[team]["rating"]}
+
+        models = {}
+        for name, res in raw["models"].items():
+            models[name] = {**res, "teams": [label(r) for r in res["teams"]]}
+            if raw["format"] == "round_robin":  # best first
+                models[name]["teams"].sort(key=lambda r: (-r["expected_wins"], r["team"]))
+            else:
+                models[name]["teams"].sort(key=lambda r: r["seed"])
+        return {
+            "format": raw["format"],
+            "season_context": (p.report.get("serving") or {}).get("state_season", ""),
+            "worlds": raw["worlds"], "runs_per_world": raw["runs_per_world"],
+            "interval": raw["interval"], "spread_basis": raw["spread_basis"], "models": models,
+        }
 
     return app

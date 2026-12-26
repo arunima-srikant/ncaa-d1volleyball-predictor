@@ -61,3 +61,23 @@ def test_pages_explain_the_models_and_terms_in_plain_language():
     assert "compareText" in (DOCS / "app.js").read_text()
     monitor = (DOCS / "monitor.html").read_text()
     assert "How to read this page" in monitor and 'href="index.html#why-two"' in monitor
+
+
+def test_simulator_page_is_linked_from_every_page_and_calls_the_api():
+    html = (DOCS / "simulator.html").read_text()
+    assert 'href="style.css"' in html and 'src="simulator.js"' in html
+    for page in ("index.html", "monitor.html", "simulator.html"):
+        assert 'href="simulator.html"' in (DOCS / page).read_text()
+    js = (DOCS / "simulator.js").read_text()
+    assert '"/simulate"' in js and '"/team-info"' in js and "LOCAL && new URLSearchParams" in js
+    service = re.search(r"name:\s*(\S+)", (ROOT / "render.yaml").read_text()).group(1)
+    assert f"https://{service}.onrender.com" in js
+
+
+def test_simulator_copy_matches_the_engine_settings():
+    from vbpredict.simulate import MAX_BRACKET_TEAMS, MAX_ROUND_ROBIN_TEAMS, REPLICATES, SIMS_PER_REPLICATE
+    html = (DOCS / "simulator.html").read_text()
+    assert f"{REPLICATES * SIMS_PER_REPLICATE:,}" in html
+    assert f"{REPLICATES} different" in html and f"{SIMS_PER_REPLICATE} times" in html
+    js = (DOCS / "simulator.js").read_text()
+    assert f"round_robin: [3, {MAX_ROUND_ROBIN_TEAMS}]" in js and f"bracket: [2, {MAX_BRACKET_TEAMS}]" in js

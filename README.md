@@ -4,6 +4,7 @@ Pick two NCAA Division I women's volleyball teams and get each side's chance of 
 
 **Live site:** https://arunima-srikant.github.io/ncaa-d1volleyball-predictor/
 **Model monitor:** https://arunima-srikant.github.io/ncaa-d1volleyball-predictor/monitor.html
+**Simulator:** https://arunima-srikant.github.io/ncaa-d1volleyball-predictor/simulator.html
 **API docs:** https://ncaa-d1volleyball-predictor.onrender.com/docs
 
 The API runs on a free Render plan that sleeps when idle, so the first request after a quiet spell can take up to a minute. The page tells you when that is happening.
@@ -22,6 +23,17 @@ Each season from 2022-23 to 2025-26 was predicted using only earlier seasons (wa
 Each match counts once, using the average of the two teams' points of view. The [model monitor](https://arunima-srikant.github.io/ncaa-d1volleyball-predictor/monitor.html) also shows calibration (a team given 80% wins about 80% of the time), accuracy by how far into the season a match falls, and a replay of every 2025-26 match.
 
 The numbers have limits worth knowing. Accuracy is lower early in a season (about 75% over a team's first three matches, about 77% to 78% later), because ratings carry over from last year before much has been played. Roster turnover helps with that, but the models still do not know who the incoming transfers and freshmen are, or about injuries and lineup changes during the season.
+
+## Season and bracket simulator
+
+The [simulator page](https://arunima-srikant.github.io/ncaa-d1volleyball-predictor/simulator.html) strings single-match odds into a whole conference season (every team hosts every other team once) or a seeded single-elimination bracket, and plays it 50,000 times per model.
+
+- **One batch of predictions, then fast simulation.** Every pairing in the field is scored in one vectorized call (`Predictor.pair_matrices`, tested to equal the one-at-a-time `predict`), then NumPy plays the format. A 64-team bracket takes about a quarter of a second.
+- **Honest ranges.** A model that is right 77% of the time per match can still be well off about a season, since an error about one team repeats in all its matches. Each simulated "world" first nudges every team's strength by a random amount, then plays the format; the 90% range is the spread of the answer across worlds, with the counting noise of each world removed. The size of the nudge is measured, not guessed: how far each team's results strayed from the model's expectations in its first ten matches of each held-out season (about 0.35 to 0.46 in log-odds), saved by training in `simulation.json`.
+- **Same request, same numbers.** The random seed comes from the request, and results are cached.
+- **Stated assumptions.** Matches are independent, ratings stay fixed, ties are broken at random, and the real schedule of an unplayed season is not in the data, so the season is a hypothetical full round robin.
+
+API: `POST /simulate` with `{"format": "round_robin" | "bracket", "teams": [...]}` (bracket teams in seed order) and `GET /team-info` for teams, conferences and ratings.
 
 ## Architecture
 
@@ -117,16 +129,17 @@ src/vbpredict/
   train.py             walk-forward evaluation, final models, artifacts
   experiments.py       the step-by-step impact table and the Elo K sweep
   explain.py           per-prediction breakdown (logistic coefficients, XGBoost SHAP)
+  simulate.py          Monte Carlo seasons and brackets, with strength-uncertainty ranges
   players.py           match players and teams, measure returning production
   player_data.py       download player stats and rosters
   serving.py           next-season team state and head-to-head table
   predictor.py         loads the bundle and answers predictions
-  api.py               FastAPI app (/predict, /teams, /model-info, /health)
+  api.py               FastAPI app (/predict, /simulate, /teams, /team-info, /model-info, /health)
   monitoring.py        calibration, accuracy by date, season replay
   export.py            copy the serving bundle and site data
   check_data.py        detect a new season file upstream
 model/                 the committed bundle the API serves
-docs/                  the GitHub Pages site (predictor and model monitor)
+docs/                  the GitHub Pages site (predictor, simulator and model monitor)
 tests/                 automated tests; none touch the real network by default
 .github/workflows/     CI and the weekly retrain check
 Dockerfile, render.yaml

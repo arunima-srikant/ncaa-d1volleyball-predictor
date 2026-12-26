@@ -1,0 +1,9 @@
+{
+  "strength_spread": {
+    "blend": 0.3863,
+    "logreg": 0.4574,
+    "xgboost": 0.3648
+  },
+  "team_seasons": 1348,
+  "basis": "first 10 matches of each team in the held-out seasons"
+}
