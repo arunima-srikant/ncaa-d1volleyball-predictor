@@ -83,6 +83,12 @@ class RosterTurnover(BaseModel):
     returning_sets: float | None = Field(description="Share of last season's sets played by players who are back")
 
 
+class StyleTag(BaseModel):
+    key: str = Field(description="LA, LC, SA or SC: long or short rallies, aggressive or careful serving")
+    name: str
+    borderline: bool = Field(description="True when the team is close to the line between two styles")
+
+
 class PredictResponse(BaseModel):
     team: str
     opponent: str
@@ -90,6 +96,7 @@ class PredictResponse(BaseModel):
     season_context: str = Field(description="The season the ratings are set up for")
     head_to_head: HeadToHead
     roster: dict[str, RosterTurnover] = Field(description="Roster turnover for `team` and `opponent`")
+    styles: dict[str, StyleTag | None] = Field(description="Playing style of `team` and `opponent`, when known")
     models: dict[str, ModelResult]
 
 
@@ -97,6 +104,7 @@ class TeamInfo(BaseModel):
     team: str
     conference: str = Field(description="Conference in the latest season of the data")
     rating: float = Field(description="Elo rating going into the next season")
+    style: StyleTag | None = Field(default=None, description="Playing style, when known")
 
 
 class SimulateRequest(BaseModel):
@@ -246,6 +254,7 @@ def create_app(predictor: Predictor | None = None) -> FastAPI:
             head_to_head=HeadToHead(**p.head_to_head(request.team, request.opponent)),
             roster={"team": RosterTurnover(**p.roster_turnover(request.team)),
                     "opponent": RosterTurnover(**p.roster_turnover(request.opponent))},
+            styles={"team": p.style_of(request.team), "opponent": p.style_of(request.opponent)},
             models={m: ModelResult(win_probability=r.win_probability, favorite=r.favorite,
                                    team_view=r.team_view, opponent_view=r.opponent_view,
                                    explanation=_explanation(p, r))

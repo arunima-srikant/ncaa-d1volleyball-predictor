@@ -104,3 +104,15 @@ def test_exported_tournament_replay_is_consistent_when_present():
         assert s["rounds_won"][s["champion"]] == 6
         total = sum(t["p"] for t in (v[-1] for v in s["simulation"]["blend"].values()))
         assert abs(total - 1.0) < 1e-6
+
+
+def test_styles_page_is_linked_and_reads_the_exported_data():
+    html = (DOCS / "styles.html").read_text()
+    assert 'href="style.css"' in html and 'src="styles.js"' in html
+    for page in ("index.html", "monitor.html", "simulator.html", "tournament.html", "styles.html"):
+        assert 'href="styles.html"' in (DOCS / page).read_text()
+    assert "data/styles.json" in (DOCS / "styles.js").read_text()
+    for word in ("ace", "dig", "block", "rally", "kill"):  # the page must explain its volleyball words
+        assert word in html.lower()
+    assert 'id="styles-line"' in (DOCS / "index.html").read_text()
+    assert 'id="style-select"' in (DOCS / "simulator.html").read_text()

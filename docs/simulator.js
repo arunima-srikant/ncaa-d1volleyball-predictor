@@ -98,7 +98,8 @@ function renderField() {
     const info = state.byName[name];
     const li = el_("li");
     if (bracket) li.append(el_("span", { class: "seed-no" }, String(i + 1)));
-    li.append(el_("span", { class: "t-name" }, name), el_("span", { class: "t-conf" }, info ? info.conference : ""));
+    li.append(el_("span", { class: "t-name" }, name),
+      el_("span", { class: "t-conf" }, info ? info.conference + (info.style ? ` \u00b7 ${info.style.name}` : "") : ""));
     const tools = el_("span", { class: "tools" });
     if (bracket) {
       const up = el_("button", { type: "button", "aria-label": `Move ${name} up` }, "\u2191");
@@ -126,6 +127,7 @@ function move(i, by) {
 }
 
 function changed() {
+  $("style-select").value = "";  // the field is no longer exactly a style group
   renderField();
   if (state.result && state.resultFormat === state.format) {
     state.stale = true;
@@ -405,6 +407,7 @@ async function init() {
     if (modelInfo && modelInfo.data) {
       $("data-line").textContent = `Match data: ${modelInfo.data.source_repo}, commit ${String(modelInfo.data.commit_sha).slice(0, 7)}.`;
     }
+    setupStyles();
     const start = names.includes("Big Ten") ? "Big Ten" : names[0];
     el.conf.value = start;
     setFormat("round_robin");
@@ -416,6 +419,34 @@ async function init() {
     setStatus(err.message || "Could not reach the server.", { error: true, retry: init });
   }
 }
+
+// Fill the field from teams of one playing style (the best-rated first), or a mix of all four.
+function setupStyles() {
+  const sel = $("style-select");
+  const styles = new Map();
+  for (const t of state.teams) if (t.style) styles.set(t.style.key, t.style.name);
+  if (!styles.size) { sel.closest(".pick").hidden = true; return; }
+  sel.replaceChildren(el_("option", { value: "" }, "Choose a style"),
+    ...[...styles].sort((a, b) => a[1].localeCompare(b[1])).map(([k, n]) => el_("option", { value: k }, n)),
+    el_("option", { value: "mix" }, "A mix of all four"));
+  $("style-help").hidden = false;
+}
+function fillByStyle(value) {
+  if (!value) return;
+  const [, max] = LIMITS[state.format];
+  const of = (k) => state.teams.filter((t) => t.style && t.style.key === k);  // already best-rated first
+  let chosen;
+  if (value === "mix") {
+    const keys = [...new Set(state.teams.filter((t) => t.style).map((t) => t.style.key))];
+    chosen = keys.flatMap((k) => of(k).slice(0, 6));
+  } else chosen = of(value).slice(0, max);
+  el.conf.value = "";
+  let names = chosen.map((t) => t.team);
+  if (state.format === "bracket") names = byRating(names);
+  setField(names.slice(0, max));
+  $("style-select").value = value;
+}
+$("style-select").addEventListener("change", (e) => fillByStyle(e.target.value));
 
 document.querySelectorAll('input[name="format"]').forEach((r) =>
   r.addEventListener("change", () => { if (r.checked) setFormat(r.value); }));

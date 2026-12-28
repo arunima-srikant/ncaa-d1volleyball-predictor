@@ -13,6 +13,7 @@
     <nav class="nav" aria-label="Pages">
       <a href="index.html">Predictor</a>
       <a href="simulator.html" aria-current="page">Simulator</a>
+      <a href="styles.html">Team styles</a>
       <a href="tournament.html">Tournament replay</a>
       <a href="monitor.html">Model monitor</a>
     </nav>
@@ -47,6 +48,10 @@
           <select id="conf-select" class="sim-input"></select>
         </div>
         <div class="pick">
+          <label class="name-label" for="style-select">Or fill by playing style</label>
+          <select id="style-select" class="sim-input"></select>
+        </div>
+        <div class="pick">
           <label class="name-label" for="add-team">Add a team</label>
           <div class="add-row">
             <input id="add-team" class="sim-input" list="team-list" autocomplete="off" spellcheck="false" placeholder="Start typing a team">
@@ -54,6 +59,8 @@
           </div>
         </div>
       </div>
+
+      <p class="sim-help" id="style-help" hidden>A playing style groups teams by how they play: long or short rallies, and aggressive or careful serving. The best-rated teams of the chosen style are added, up to the most the format allows. &ldquo;A mix of all four&rdquo; takes the six best from each style, which is a good way to ask whether one way of playing tends to come out ahead. The <a href="styles.html">Team styles page</a> explains the four styles.</p>
 
       <div class="quick" id="quick" hidden>
         <span class="quick-label">Or start from the best-rated teams:</span>

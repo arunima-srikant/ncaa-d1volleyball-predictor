@@ -16,7 +16,7 @@ const AGREE_MARGIN = 0.03;   // models within 3 points of each other: "agree clo
 const $ = (id) => document.getElementById(id);
 const el = { a: $("team-a"), b: $("team-b"), ledA: $("led-a"), ledB: $("led-b"),
   flagA: $("flag-a"), flagB: $("flag-b"), fillA: $("fill-a"), fillB: $("fill-b"),
-  readout: $("readout"), h2h: $("h2h"), compare: $("compare"), roster: $("roster"), why: $("why"), status: $("status"), swap: $("swap"),
+  readout: $("readout"), h2h: $("h2h"), compare: $("compare"), roster: $("roster"), stylesLine: $("styles-line"), why: $("why"), status: $("status"), swap: $("swap"),
   venueHome: $("venue-home"), venueAway: $("venue-away"), list: $("team-list") };
 
 const state = { teams: [], requestId: 0, last: null, timer: null };
@@ -212,6 +212,7 @@ function render() {
   el.h2h.textContent = headToHeadText(d);
   el.compare.textContent = compareText(d);
   el.roster.textContent = rosterText(d);
+  el.stylesLine.textContent = stylesText(d);
   renderWhy(d, model);
 }
 
@@ -269,6 +270,14 @@ function renderWhy(d, model) {
   }
 }
 
+// One plain sentence naming how each team plays (blank when the styles are not available).
+function stylesText(d) {
+  const a = d.styles && d.styles.team, b = d.styles && d.styles.opponent;
+  if (!a || !b) return "";
+  const tag = (x) => `${x.name.toLowerCase()}${x.borderline ? " (close to the line between two styles)" : ""}`;
+  return `Playing style: ${d.team} is a team of ${tag(a)}; ${d.opponent} is a team of ${tag(b)}. See the Team styles page for what that means.`;
+}
+
 // How much of the previous season's scoring is back on each roster (blank when unknown).
 function rosterText(d) {
   const [start] = String(d.season_context).split("-");
@@ -308,6 +317,7 @@ function idle() {
   el.h2h.textContent = "";
   el.compare.textContent = "";
   el.roster.textContent = "";
+  el.stylesLine.textContent = "";
   el.flagA.textContent = el.flagB.textContent = "";
   drawLed(el.ledA, null);
   drawLed(el.ledB, null);

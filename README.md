@@ -6,6 +6,8 @@ Pick two NCAA Division I women's volleyball teams and get each side's chance of 
 **Model monitor:** https://arunima-srikant.github.io/ncaa-d1volleyball-predictor/monitor.html
 **Simulator:** https://arunima-srikant.github.io/ncaa-d1volleyball-predictor/simulator.html
 **Tournament replay:** https://arunima-srikant.github.io/ncaa-d1volleyball-predictor/tournament.html
+
+**Team styles:** https://arunima-srikant.github.io/ncaa-d1volleyball-predictor/styles.html
 **API docs:** https://ncaa-d1volleyball-predictor.onrender.com/docs
 
 The API runs on a free Render plan that sleeps when idle, so the first request after a quiet spell can take up to a minute. The page tells you when that is happening.
@@ -47,6 +49,16 @@ The [tournament page](https://arunima-srikant.github.io/ncaa-d1volleyball-predic
 - **Gaps are labeled.** The upstream 2025-26 file has no rows for three tournament teams, so their ratings are estimated (middle of the field's 16 lowest-rated teams), the page marks them, and matches they played are left out of the scores.
 
 Run `python -m vbpredict.tournament` after training; `export` copies its output to `docs/data/tournaments.json`.
+
+## Team styles
+
+The [styles page](https://arunima-srikant.github.io/ncaa-d1volleyball-predictor/styles.html) describes how each team plays and asks whether style matters beyond team strength.
+
+- **Two plain scales, not clusters.** K-means on the per-set box-score statistics gave silhouette scores of only about 0.13 to 0.2: teams do not bunch into natural groups, and the biggest split was just strong versus weak. So each team is placed on *rally length* (attacks and digs per set) and *serve aggression* (aces and missed serves per set), each compared with the same season's teams, giving four named styles. Teams within 0.25 standard deviations of a dividing line are marked borderline.
+- **Leakage trap, shown on purpose.** Labelling teams by the season they are judged in makes some matchups look 3 to 6 points off what ratings predict, because winning changes the statistics that define the label. Using each team's style from the *previous* season, every gap shrinks to about one point or less (within chance). The page shows both versions.
+- **Where it appears.** A style line under the predictor scoreboard, "fill by playing style" on the simulator, and the Team styles page.
+
+Run `python -m vbpredict.styles` after training; `export` copies `styles.json` into the model bundle and `docs/data/`.
 
 ## Architecture
 
@@ -144,6 +156,7 @@ src/vbpredict/
   explain.py           per-prediction breakdown (logistic coefficients, XGBoost SHAP)
   simulate.py          Monte Carlo seasons and brackets, with strength-uncertainty ranges
   tournament.py        rebuild past NCAA brackets and replay them without peeking
+  styles.py            playing styles per team and the style-vs-style check
   players.py           match players and teams, measure returning production
   player_data.py       download player stats and rosters
   serving.py           next-season team state and head-to-head table

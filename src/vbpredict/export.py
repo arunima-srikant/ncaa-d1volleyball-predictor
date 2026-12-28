@@ -44,10 +44,10 @@ def export_bundle(artifacts_dir: Path | str, model_dir: Path | str) -> list[Path
 
 # Copied when present (older training runs did not write it); the simulator
 # falls back to a default spread without it.
-OPTIONAL_BUNDLE_FILES = ("simulation.json",)
+OPTIONAL_BUNDLE_FILES = ("simulation.json", "styles.json")
 
 SITE_FILES = ("summary.json", "replay.json")
-OPTIONAL_SITE_FILES = ("tournaments.json",)  # written by python -m vbpredict.tournament
+OPTIONAL_SITE_FILES = ("tournaments.json", "styles.json")  # python -m vbpredict.tournament / .styles
 
 
 def export_site_data(artifacts_dir: Path | str, site_data_dir: Path | str) -> list[Path]:

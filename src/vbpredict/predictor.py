@@ -60,9 +60,10 @@ class Prediction:
 
 
 class Predictor:
-    def __init__(self, models, columns, fill_values, state, h2h, report, source_dir=None, simulation=None):
+    def __init__(self, models, columns, fill_values, state, h2h, report, source_dir=None, simulation=None, styles=None):
         self.source_dir = source_dir  # where the artifacts were loaded from
         self.simulation = simulation or {}  # settings measured at training time (see simulate.py)
+        self.styles = styles or {}  # playing styles per team (see styles.py); optional
         self.models = models
         self.columns = columns
         self.location_columns = [c for c in columns if c.startswith("loc_")]
@@ -83,7 +84,7 @@ class Predictor:
         report = json.loads((art / "metrics.json").read_text())
         xgb = XGBClassifier()
         xgb.load_model(art / "models" / "xgboost.json")
-        sim_file = art / "simulation.json"
+        sim_file, styles_file = art / "simulation.json", art / "styles.json"
         return cls(
             models={"logreg": joblib.load(art / "models" / "logreg.joblib"), "xgboost": xgb},
             columns=report["features"],
@@ -93,6 +94,7 @@ class Predictor:
             report=report,
             source_dir=art,
             simulation=json.loads(sim_file.read_text()) if sim_file.is_file() else None,
+            styles=json.loads(styles_file.read_text()) if styles_file.is_file() else None,
         )
 
     @property
@@ -125,11 +127,20 @@ class Predictor:
         return {"returning_points": float(row["ret_pts"]) if known else None,
                 "returning_sets": float(row["ret_sets"]) if known else None}
 
+    def style_of(self, team: str) -> dict | None:
+        """The team's playing style ({key, name, borderline}), or None when unknown."""
+        info = (self.styles.get("teams") or {}).get(team)
+        if not info:
+            return None
+        names = {s["key"]: s["name"] for s in self.styles.get("styles", [])}
+        return {"key": info["style"], "name": names.get(info["style"], info["style"]),
+                "borderline": bool(info["borderline"])}
+
     def team_info(self) -> list[dict]:
-        """Every team with its conference and rating (Elo), best-rated first."""
+        """Every team with its conference, rating (Elo) and style, best-rated first."""
         s = self.state
-        out = [{"team": t, "conference": str(s.at[t, "conference"]), "rating": float(s.at[t, "team_elo"])}
-               for t in s.index]
+        out = [{"team": t, "conference": str(s.at[t, "conference"]), "rating": float(s.at[t, "team_elo"]),
+                "style": self.style_of(t)} for t in s.index]
         return sorted(out, key=lambda r: -r["rating"])
 
     def pair_matrices(self, teams: list[str], location: str = "Neutral") -> dict[str, np.ndarray]:

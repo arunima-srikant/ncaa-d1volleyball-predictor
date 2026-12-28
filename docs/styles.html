@@ -1,0 +1,106 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Team styles - NCAA volleyball match predictor</title>
+  <meta name="description" content="How college volleyball teams play: long or short rallies, aggressive or careful serving, and whether style matters beyond team strength.">
+  <link rel="icon" href="data:,">
+  <link rel="stylesheet" href="style.css">
+</head>
+<body>
+  <header class="intro">
+    <nav class="nav" aria-label="Pages">
+      <a href="index.html">Predictor</a>
+      <a href="simulator.html">Simulator</a>
+      <a href="styles.html" aria-current="page">Team styles</a>
+      <a href="tournament.html">Tournament replay</a>
+      <a href="monitor.html">Model monitor</a>
+    </nav>
+    <h1>Team styles</h1>
+    <p>Two teams can be equally good and play very differently. This page groups every team by how it plays, and then asks a fair question: does playing a certain way help against certain opponents?</p>
+  </header>
+
+  <main>
+    <section class="guide" aria-labelledby="guide-title">
+      <h2 id="guide-title">New to volleyball? Start here</h2>
+      <p>Volleyball is played in sets. A team wins a set by reaching 25 points first (and leading by at least 2), and wins the match by winning three sets. Every rally ends with a point for one side. A few words come up on this page:</p>
+      <ul>
+        <li><strong>Serve.</strong> The player at the back of the court hits the ball over the net to start each rally. An <strong>ace</strong> is a serve the other team cannot return at all, so the server scores immediately. A <strong>missed serve</strong> (into the net or out of bounds) gives the other team the point.</li>
+        <li><strong>Attack.</strong> A hard swing at the ball to send it down onto the other side&rsquo;s floor. An attack that wins the point is a <strong>kill</strong>. An attack that goes out or into the net, or is stopped by the other side, can give the point away.</li>
+        <li><strong>Dig.</strong> Saving a hard-hit ball from hitting the floor, usually by diving or bumping it up. Many digs in a match means many long rallies.</li>
+        <li><strong>Block.</strong> One or more players at the net jump and put their hands in the way of an attack. A good block turns an attack straight back onto the hitting team&rsquo;s floor.</li>
+        <li><strong>Rally.</strong> One exchange of the ball back and forth, from the serve until the ball hits the floor.</li>
+      </ul>
+    </section>
+
+    <section class="prose" aria-labelledby="four-title">
+      <h2 id="four-title">The four styles</h2>
+      <p id="four-intro">Every team is placed on two scales. The first is how long its rallies tend to be. The second is how aggressively it serves. Each team is compared with the other teams in the same season, so &ldquo;long&rdquo; means longer than most teams that year. Crossing the two scales gives four styles.</p>
+      <div class="style-cards" id="style-cards" aria-live="polite"><p class="note">Loading&hellip;</p></div>
+      <p class="note">I first tried the standard way of finding groups in data (clustering), looking for teams that naturally bunch together. They do not: teams are spread smoothly across both scales, and the only clear split was between stronger and weaker teams, which is not a style. So the styles come from two plain scales with a dividing line at the typical team. Teams that are very close to a dividing line are marked <em>borderline</em>, because a small change in how they play would move them into another style.</p>
+    </section>
+
+    <section class="prose" aria-labelledby="look-title">
+      <h2 id="look-title">Look up a team</h2>
+      <div class="field">
+        <label for="team-input">Team</label>
+        <input id="team-input" class="sim-input light-input" list="team-list" autocomplete="off" spellcheck="false" placeholder="Start typing a team name">
+        <datalist id="team-list"></datalist>
+      </div>
+      <p class="status-light" id="team-status" role="status" aria-live="polite"></p>
+      <div id="team-card" hidden>
+        <h3 id="team-title"></h3>
+        <p id="team-text"></p>
+        <p class="note" id="team-border"></p>
+        <div class="profile" id="profile"></div>
+        <p class="lookfor">Each bar shows where the team ranks among the teams it was measured against that season. A bar at 90% means the team is higher on that measure than 90% of teams. Higher is not always better: a high bar for &ldquo;mistakes&rdquo; is a weakness.</p>
+        <div class="table-wrap">
+          <table id="team-stats">
+            <caption class="visually-hidden">The team&rsquo;s own numbers next to the typical team</caption>
+            <thead><tr><th scope="col" class="left">Measure</th><th scope="col">This team</th><th scope="col">Typical team</th></tr></thead>
+            <tbody></tbody>
+          </table>
+        </div>
+      </div>
+    </section>
+
+    <section class="prose" aria-labelledby="match-title">
+      <h2 id="match-title">Does one style beat another?</h2>
+      <p id="match-intro">Each cell compares what really happened with what team ratings alone would have predicted, over every match in the data. The question is whether a style does better or worse than its ratings suggest. If style truly mattered, some cells would show a clear gap.</p>
+      <fieldset class="segmented light" id="match-choice">
+        <legend>Which style is used for each team</legend>
+        <label><input type="radio" name="match-choice" value="fair" checked><span>Measured the season before (a fair test)</span></label>
+        <label><input type="radio" name="match-choice" value="trap"><span>Measured the same season (misleading)</span></label>
+      </fieldset>
+      <p class="headline" id="match-headline"></p>
+      <div class="table-wrap wide">
+        <table id="matrix" class="matrix sim-table">
+          <caption class="visually-hidden" id="matrix-caption"></caption>
+          <thead></thead><tbody></tbody>
+        </table>
+      </div>
+      <p class="lookfor" id="matrix-read"></p>
+      <p id="match-trap"></p>
+    </section>
+
+    <section class="prose" aria-labelledby="how-title">
+      <h2 id="how-title">How the styles are measured</h2>
+      <ul class="explain">
+        <li><strong>Where the numbers come from.</strong> The point-by-point record of every match and the box scores, summed up for each team and season. Each team needs at least 10 matches in a season to be placed.</li>
+        <li><strong>Rally length</strong> is the average of how many attacks and how many digs a team has per set, each compared with other teams that season. More attacks and digs means longer rallies.</li>
+        <li><strong>Serve aggression</strong> is the average of aces and missed serves per set. A team that serves hard scores more aces and also misses more, so both go up together.</li>
+        <li><strong>Hitting power, hitting mistakes and blocking</strong> are shown on each team&rsquo;s profile but are not used to pick its style. They describe what the team is good or bad at.</li>
+        <li><strong>Latest season.</strong> Each team is described by its most recent season with at least 10 matches.</li>
+      </ul>
+    </section>
+  </main>
+
+  <footer>
+    <p>Built by <a href="https://github.com/arunima-srikant">Arunima Srikant</a>. Code and tests are on <a href="https://github.com/arunima-srikant/ncaa-d1volleyball-predictor">GitHub</a>.</p>
+    <p id="data-line"></p>
+  </footer>
+
+  <script src="styles.js"></script>
+</body>
+</html>
