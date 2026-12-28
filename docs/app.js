@@ -310,7 +310,13 @@ function headToHeadText(d) {
     return `${d.team} and ${d.opponent} haven't played each other since ${since}, so this prediction comes from each team's rating and recent form alone.`;
   }
   const times = h.games === 1 ? "once" : `${h.games} times`;
-  return `${d.team} and ${d.opponent} have played ${times} since ${since} (${d.team} ${h.team_wins}, ${d.opponent} ${h.opponent_wins}). The models give that record very little weight.`;
+  const record = `${d.team} and ${d.opponent} have played ${times} since ${since} (${d.team} ${h.team_wins}, ${d.opponent} ${h.opponent_wins}).`;
+  // What that record actually did to this prediction, taken from each model's own breakdown.
+  const push = (m) => { const g = d.models[m].explanation.groups.find((x) => x.key === "h2h"); return g ? g.push : null; };
+  const say = (v) => (Math.abs(v) < 0.05 ? "did not move it" : `${v > 0 ? "raised" : "lowered"} ${d.team}'s chance by ${Math.abs(v).toFixed(1)} points`);
+  const lr = push("logreg"), xg = push("xgboost");
+  if (lr === null || xg === null) return record;
+  return `${record} Their past meetings ${say(lr)} in the logistic regression and ${say(xg)} in XGBoost, so they count for very little next to team strength.`;
 }
 
 function idle() {

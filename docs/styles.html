@@ -69,10 +69,11 @@
       <h2 id="match-title">Does one style beat another?</h2>
       <p id="match-intro">Each cell compares what really happened with what team ratings alone would have predicted, over every match in the data. The question is whether a style does better or worse than its ratings suggest. If style truly mattered, some cells would show a clear gap.</p>
       <fieldset class="segmented light" id="match-choice">
-        <legend>Which style is used for each team</legend>
-        <label><input type="radio" name="match-choice" value="fair" checked><span>Measured the season before (a fair test)</span></label>
-        <label><input type="radio" name="match-choice" value="trap"><span>Measured the same season (misleading)</span></label>
+        <legend>How is each team&rsquo;s style decided for this table?</legend>
+        <label><input type="radio" name="match-choice" value="fair" checked><span>From last season (fair test)</span></label>
+        <label><input type="radio" name="match-choice" value="trap"><span>From the same season (misleading)</span></label>
       </fieldset>
+      <p class="note" id="choice-explain">What does this choice mean? A team&rsquo;s style can be worked out from its box scores for a season. <strong>From last season</strong> labels each team by how it played the year before the match, which is what you could actually know in advance, so it is a fair test. <strong>From the same season</strong> labels each team by how it played in the very season the match belongs to, which sneaks in information about how the match turned out, so it can fool you. Try both and compare.</p>
       <p class="headline" id="match-headline"></p>
       <div class="table-wrap wide">
         <table id="matrix" class="matrix sim-table">
