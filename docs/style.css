@@ -238,6 +238,7 @@ footer p { margin: 0 0 0.5rem; max-width: var(--measure); }
 /* ---- plain-language explanations ---- */
 .explain { max-width: var(--measure); margin: 0 0 1rem; padding-left: 1.25rem; }
 .explain li { margin-bottom: 0.6rem; padding-left: 0.25rem; }
+.gloss-title { font-size: 1rem; margin: 1.2rem 0 0.2rem; }
 .glossary { display: grid; grid-template-columns: max-content 1fr; gap: 0.5rem 1.5rem; max-width: 46rem; margin: 1rem 0; font-size: 0.9375rem; }
 .glossary dt { font-weight: 700; }
 .glossary dd { margin: 0; color: var(--muted); }

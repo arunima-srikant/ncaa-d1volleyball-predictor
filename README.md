@@ -1,5 +1,16 @@
 # NCAA D1 Volleyball Match Predictor
 
+![Watching a real national final on the court view](assets/demo.gif)
+
+| | |
+|---|---|
+| ![Predictor](assets/screens/predictor.png) **Predictor.** Pick two teams and see each side's chance of winning, and why. | ![Match tracker](assets/screens/tracker-replay.png) **Match tracker.** Replay real tournament matches point by point, or track your own. |
+| ![Tournament replay](assets/screens/tournament.png) **Tournament replay.** How the model would have called each of the last four NCAA tournaments. | ![Team styles](assets/screens/styles.png) **Team styles.** Four ways of playing, and how they match up. |
+| ![Model monitor](assets/screens/monitor.png) **Model monitor.** How the predictions have held up on matches played. | |
+
+Retake the screenshots any time with `python scripts/make_screenshots.py` (instructions in the file).
+
+
 Pick two NCAA Division I women's volleyball teams and get each side's chance of winning. It is a complete, deployed system: a data pipeline, feature engineering, walk-forward evaluation, two models, a containerized prediction API, a web front end and automated retraining.
 
 **Live site:** https://arunima-srikant.github.io/ncaa-d1volleyball-predictor/

@@ -31,6 +31,13 @@
         <li><strong>The percentage check</strong> asks whether the percentages are honest. A model that says 80% should be right about 80% of the time.</li>
         <li><strong>The season replay</strong> lets you look at real matches from 2025&ndash;26, find the surprises, and follow one team.</li>
       </ul>
+      <h3 class="gloss-title">Words used on this page</h3>
+      <dl class="glossary">
+        <dt>Accuracy</dt><dd>How often the team given the higher chance actually won.</dd>
+        <dt>ROC-AUC</dt><dd>Pick one match a team won and one it lost. This is how often the model gave the winner the higher chance. 1.0 is perfect and 0.5 is a coin flip.</dd>
+        <dt>Log loss and Brier score</dt><dd>Grades for the percentages themselves. Both punish confident wrong answers much more than cautious ones. Lower is better.</dd>
+        <dt>Seen versus unseen seasons</dt><dd>The models only learn from earlier seasons, then predict a later one they have never looked at, so the scores reflect real forecasting.</dd>
+      </dl>
       <p class="note">If the two models give different numbers for the same match, that is normal. They reason differently and score almost identically. The <a href="index.html#why-two">predictor page explains why</a>.</p>
     </section>
 
