@@ -375,3 +375,14 @@ table th.left, table td.left { text-align: left; }
 .matrix th { font-size: 0.875rem; padding-inline: 0.4rem; }
 .matrix th.left { min-width: 0; width: 22%; }
 #match-choice { margin-bottom: 1rem; }
+
+/* On a phone the style-vs-style table becomes one block per style, so nothing scrolls sideways. */
+@media (max-width: 40rem) {
+  .matrix, .matrix tbody, .matrix tr, .matrix td, .matrix th { display: block; }
+  .matrix thead { position: absolute; left: -9999px; }
+  .matrix tr { border-bottom: 1px solid var(--rule); padding: 0.6rem 0; }
+  .matrix th.left { width: auto; font-size: 1rem; padding: 0.3rem 0; }
+  .matrix td { text-align: left; padding: 0.35rem 0; }
+  .matrix td::before { content: attr(data-label); display: block; font-size: 0.8125rem; color: var(--muted, #5b6672); }
+  .matrix td .big { display: inline; }
+}

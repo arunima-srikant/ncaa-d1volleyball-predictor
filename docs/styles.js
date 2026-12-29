@@ -93,7 +93,7 @@ function renderMatrix() {
     tr.append(node("th", { scope: "row", class: "left" }, name[r]));
     for (const c of keys) {
       const x = cell(r, c);
-      const td = node("td");
+      const td = node("td", { "data-label": `Against ${name[c].toLowerCase()}` });
       if (!x || x.actual === null) td.append(node("span", { class: "rng block" }, "Same style"));
       else {
         const big = Math.abs(x.gap) > 2 * x.se;
