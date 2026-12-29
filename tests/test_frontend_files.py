@@ -116,3 +116,17 @@ def test_styles_page_is_linked_and_reads_the_exported_data():
         assert word in html.lower()
     assert 'id="styles-line"' in (DOCS / "index.html").read_text()
     assert 'id="style-select"' in (DOCS / "simulator.html").read_text()
+
+
+def test_tracker_page_loads_its_engine_and_data_and_explains_scoring():
+    html = (DOCS / "tracker.html").read_text()
+    assert html.index("rally.js") < html.index("tracker.js")
+    js = (DOCS / "tracker.js").read_text()
+    assert "data/rally.json" in js and "data/replays.json" in js
+    for page in ("index.html", "monitor.html", "simulator.html", "styles.html", "tournament.html", "tracker.html"):
+        assert 'href="tracker.html"' in (DOCS / page).read_text()
+    for phrase in ("win by at least 2", "first team to win 3 sets", "side-out", "15 points"):
+        assert phrase in html
+    ids = set(__import__("re").findall(r'\$\("([a-z0-9-]+)"\)', js))
+    present = set(__import__("re").findall(r'id="([a-z0-9-]+)"', html))
+    assert ids <= present, ids - present

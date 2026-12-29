@@ -1,0 +1,176 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Match tracker - NCAA volleyball match predictor</title>
+  <meta name="description" content="Watch a volleyball team's chance of winning change with every point, replay real NCAA tournament matches, or track your own.">
+  <link rel="icon" href="data:,">
+  <link rel="stylesheet" href="style.css">
+</head>
+<body>
+  <header class="intro">
+    <nav class="nav" aria-label="Pages">
+      <a href="index.html">Predictor</a>
+      <a href="simulator.html">Simulator</a>
+      <a href="styles.html">Team styles</a>
+      <a href="tournament.html">Tournament replay</a>
+      <a href="tracker.html" aria-current="page">Match tracker</a>
+      <a href="monitor.html">Model monitor</a>
+    </nav>
+    <h1>Match tracker</h1>
+    <p>The predictor tells you who is likely to win before a match starts. This page follows a match while it is being played, and shows how each point changes the chance of winning.</p>
+  </header>
+
+  <main>
+    <section class="guide" aria-labelledby="guide-title">
+      <h2 id="guide-title">New to volleyball? How scoring works</h2>
+      <ul>
+        <li><strong>Every rally gives one team a point.</strong> A rally starts when one player serves (hits the ball over the net from behind the back line) and ends when the ball touches the floor, or a team makes a mistake.</li>
+        <li><strong>The team that wins the rally serves next.</strong> If the serving team wins, it keeps serving. If the other team wins, the serve passes to them. Winning a rally when the other side served is called a <em>side-out</em>.</li>
+        <li><strong>A set is played to 25 points, and a team must win by at least 2.</strong> A set can run past 25 (26&ndash;24, 27&ndash;25 and so on) until one team is two ahead.</li>
+        <li><strong>A match is the first team to win 3 sets.</strong> If the teams split the first four sets, a fifth and final set is played, but only to 15 points (still win by 2).</li>
+        <li><strong>Serving is a small disadvantage.</strong> In more than 3.9 million real rallies, the team that served won only 43% of them, because receiving the ball gives the other team time to set up an attack.</li>
+      </ul>
+      <p>The percentages on this page always mean: &ldquo;if this match were replayed many times from exactly this moment, how often would this team win?&rdquo;</p>
+    </section>
+
+    <section class="prose" aria-labelledby="mode-title">
+      <h2 id="mode-title">Choose what to do</h2>
+      <fieldset class="segmented light" id="mode-choice">
+        <legend>What would you like to follow?</legend>
+        <label><input type="radio" name="mode" value="replay" checked><span>Replay a real tournament match</span></label>
+        <label><input type="radio" name="mode" value="live"><span>Track a match of your own</span></label>
+      </fieldset>
+    </section>
+
+    <section class="prose tracker" id="replay-section" aria-labelledby="replay-title">
+      <h2 id="replay-title">Replay a real NCAA tournament match</h2>
+      <p>These are real matches from the last four NCAA tournaments. The chance of winning is recalculated before every rally, using only what was known at that moment: the odds before the tournament, and the points played so far. The match result is not used until the very last point.</p>
+      <div class="controls">
+        <div class="pick"><label class="name-label dark-on-light" for="r-season">Season</label><select id="r-season" class="sim-input light-input"></select></div>
+        <div class="pick"><label class="name-label dark-on-light" for="r-match">Match</label><select id="r-match" class="sim-input light-input"></select></div>
+      </div>
+      <p class="status-light" id="r-status" role="status" aria-live="polite">Loading the replays&hellip;</p>
+      <div id="r-body" hidden>
+        <div class="tboard" aria-live="polite">
+          <div class="tteam"><span class="tname" id="r-a"></span><span class="tsets" id="r-a-sets"></span><span class="tpts" id="r-a-pts"></span></div>
+          <div class="tmid"><span id="r-setlabel"></span><span class="tserve" id="r-serve"></span></div>
+          <div class="tteam"><span class="tname" id="r-b"></span><span class="tsets" id="r-b-sets"></span><span class="tpts" id="r-b-pts"></span></div>
+        </div>
+        <p class="headline" id="r-chance"></p>
+        <div class="chart" id="r-chart"></div>
+        <div class="transport">
+          <button type="button" class="tbtn" id="r-play">Play</button>
+          <button type="button" class="tbtn" id="r-back" aria-label="Back one point">&larr; Point</button>
+          <button type="button" class="tbtn" id="r-fwd" aria-label="Forward one point">Point &rarr;</button>
+          <label class="scrub"><span class="visually-hidden">Move through the match</span><input type="range" id="r-scrub" min="0" value="0"></label>
+        </div>
+        <h3>The biggest swings</h3>
+        <p class="note">These are the points that changed the chance of winning the most. Select one to jump to it.</p>
+        <ol class="moments" id="r-moments"></ol>
+      </div>
+    </section>
+
+    <section class="prose tracker" id="live-section" aria-labelledby="live-title" hidden>
+      <h2 id="live-title">Track a match of your own</h2>
+      <p>Type in the score as a match unfolds (from a TV broadcast, or a match you are watching in person) and watch the chances move. Pick two teams to start from the predictor&rsquo;s odds, or just type your own starting chance.</p>
+      <div class="controls">
+        <div class="pick"><label class="name-label dark-on-light" for="l-a">Team A</label><input id="l-a" class="sim-input light-input" list="team-list" autocomplete="off" spellcheck="false" placeholder="Start typing a team"></div>
+        <div class="pick"><label class="name-label dark-on-light" for="l-b">Team B</label><input id="l-b" class="sim-input light-input" list="team-list" autocomplete="off" spellcheck="false" placeholder="Start typing a team"></div>
+        <div class="pick"><label class="name-label dark-on-light" for="l-loc">Where is Team A playing?</label>
+          <select id="l-loc" class="sim-input light-input"><option value="Home">At home</option><option value="Neutral">On a neutral court</option><option value="Away">Away</option></select></div>
+      </div>
+      <datalist id="team-list"></datalist>
+      <div class="controls">
+        <div class="pick"><label class="name-label dark-on-light" for="l-p0">Team A&rsquo;s chance of winning before the first serve (%)</label>
+          <input id="l-p0" class="sim-input light-input" type="number" min="1" max="99" step="1" value="50"></div>
+        <div class="pick"><label class="name-label dark-on-light" for="l-first">Who serves first in set 1?</label>
+          <select id="l-first" class="sim-input light-input"><option value="1">Team A</option><option value="0">Team B</option></select></div>
+      </div>
+      <p class="status-light" id="l-status" role="status" aria-live="polite"></p>
+      <div id="l-body">
+        <div class="tboard" aria-live="polite">
+          <div class="tteam"><span class="tname" id="l-a-name">Team A</span><span class="tsets" id="l-a-sets">0</span><span class="tpts" id="l-a-pts">0</span></div>
+          <div class="tmid"><span id="l-setlabel">Set 1</span><span class="tserve" id="l-serve"></span></div>
+          <div class="tteam"><span class="tname" id="l-b-name">Team B</span><span class="tsets" id="l-b-sets">0</span><span class="tpts" id="l-b-pts">0</span></div>
+        </div>
+        <div class="transport">
+          <button type="button" class="tbtn big-btn" id="l-pa">Point for Team A</button>
+          <button type="button" class="tbtn big-btn" id="l-pb">Point for Team B</button>
+          <button type="button" class="tbtn" id="l-undo">Undo last point</button>
+          <button type="button" class="tbtn" id="l-reset">Start over</button>
+        </div>
+        <div class="controls" id="l-deciding" hidden>
+          <div class="pick"><label class="name-label dark-on-light" for="l-first5">The match is tied 2&ndash;2. Who serves first in the deciding set? (A coin toss decides.)</label>
+            <select id="l-first5" class="sim-input light-input"><option value="1">Team A</option><option value="0">Team B</option></select></div>
+        </div>
+        <p class="headline" id="l-chance"></p>
+        <p class="note" id="l-why"></p>
+        <div class="chart" id="l-chart"></div>
+      </div>
+    </section>
+
+    <section class="prose" aria-labelledby="works-title">
+      <h2 id="works-title">Does it work?</h2>
+      <p id="works-intro">Loading the evidence&hellip;</p>
+      <dl class="tiles" id="works-tiles"></dl>
+      <h3>Stage of the match</h3>
+      <p>Below, a lower error score is better. For a yes-or-no question, 0.69 is what a coin flip scores and 0 would be perfect. As the match goes on, the tracker gets steadily more certain, and it should: at the end it knows the result.</p>
+      <div class="table-wrap">
+        <table id="stage-table">
+          <caption class="visually-hidden">Error score before the match, and with the tracker, at each stage of the match</caption>
+          <thead><tr><th scope="col" class="left">Stage of the match</th><th scope="col">Odds before the match</th><th scope="col">Tracker</th><th scope="col">Picked the winner</th></tr></thead>
+          <tbody></tbody>
+        </table>
+      </div>
+      <h3>When it says 70%, does that happen about 70% of the time?</h3>
+      <p>Every moment of 10,098 real matches was grouped by the chance the tracker gave the home team. Within each group, the table compares that chance with how often the home team really went on to win. The matches were not used to build the model.</p>
+      <div class="table-wrap">
+        <table id="calib-table">
+          <caption class="visually-hidden">Predicted and actual match win rates</caption>
+          <thead><tr><th scope="col" class="left">The tracker said</th><th scope="col">Average chance given</th><th scope="col">Team actually won</th><th scope="col">Moments</th></tr></thead>
+          <tbody></tbody>
+        </table>
+      </div>
+      <h3>The deciding fifth set</h3>
+      <p id="decider-text">A fifth set is the most dramatic part of volleyball, with everything riding on 15 points. The same check, using only moments from fifth sets:</p>
+      <div class="table-wrap">
+        <table id="decider-table">
+          <caption class="visually-hidden">Predicted and actual win rates in deciding sets</caption>
+          <thead><tr><th scope="col" class="left">The tracker said</th><th scope="col">Average chance given</th><th scope="col">Team actually won</th><th scope="col">Moments</th></tr></thead>
+          <tbody></tbody>
+        </table>
+      </div>
+      <h3>Is there such a thing as momentum?</h3>
+      <p id="momentum-text"></p>
+      <div class="table-wrap">
+        <table id="momentum-table">
+          <caption class="visually-hidden">How often the serving team won, by how many serves in a row</caption>
+          <thead><tr><th scope="col" class="left">Serves in a row</th><th scope="col">Serving team won (real)</th><th scope="col">A fixed-strength model predicted</th><th scope="col">Rallies</th></tr></thead>
+          <tbody></tbody>
+        </table>
+      </div>
+    </section>
+
+    <section class="prose" aria-labelledby="how-title">
+      <h2 id="how-title">How it works</h2>
+      <ul class="explain">
+        <li><strong>Step 1: the odds before the match.</strong> These come from the same two models as the Predictor page.</li>
+        <li><strong>Step 2: one rule about serving.</strong> From millions of real rallies, the model learned how much serving costs a team. Every rally is then a weighted coin flip: how likely this team is to win depends on who serves and on how strong the team is.</li>
+        <li><strong>Step 3: one strength setting per match.</strong> Before the first serve, the model chooses a single &ldquo;strength gap&rdquo; between the two teams so that, played out from 0&ndash;0, the match gives exactly the pre-match odds. As points are played, it updates that gap a little (a team running away with a set was probably stronger than the odds said).</li>
+        <li><strong>Step 4: count every way the match can finish.</strong> From any score, the model works out every way the set and the match can unfold, including 25&ndash;25 ties, the win-by-2 rule, who serves first in each later set, and the shorter fifth set.</li>
+        <li><strong>One idea I tested and dropped.</strong> It looked at first as if the team that is behind wins rallies more often than its strength suggests. That turned out to be an artifact of how the test was done, and when I tested it properly it made the predictions worse, so it is not in the model.</li>
+        <li><strong>What it cannot know.</strong> Injuries, a substitution, a team that is visibly rattled, or a key player leaving the court. It only sees the score and the serve.</li>
+      </ul>
+    </section>
+  </main>
+
+  <footer>
+    <p>Built by <a href="https://github.com/arunima-srikant">Arunima Srikant</a>. Code and tests are on <a href="https://github.com/arunima-srikant/ncaa-d1volleyball-predictor">GitHub</a>.</p>
+  </footer>
+
+  <script src="rally.js"></script>
+  <script src="tracker.js"></script>
+</body>
+</html>

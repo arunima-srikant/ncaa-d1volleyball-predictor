@@ -50,6 +50,7 @@ jobs:
           python -m vbpredict.train
           python -m vbpredict.tournament
           python -m vbpredict.styles
+          python -m vbpredict.replays
           python -m vbpredict.export
 
       - name: Run the tests against the new files

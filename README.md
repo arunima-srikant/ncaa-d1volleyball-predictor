@@ -60,6 +60,18 @@ The [styles page](https://arunima-srikant.github.io/ncaa-d1volleyball-predictor/
 
 Run `python -m vbpredict.styles` after training; `export` copies `styles.json` into the model bundle and `docs/data/`.
 
+## Match tracker
+
+The [tracker page](https://arunima-srikant.github.io/ncaa-d1volleyball-predictor/tracker.html) shows how the chance of winning changes with every point. It can replay 246 real NCAA tournament matches, or follow a match whose score you type in.
+
+- **Rules learned from real rallies.** About 3.9 million rallies from the play-by-play files (`pbp.py` turns each file into one row per rally; the score changes between serves show who won). The one league-wide rule is that serving costs a team a little: the serving side wins 43.1% of rallies.
+- **One strength setting per match.** Before the first serve the setting is chosen so the match, played out from 0-0, gives exactly the pre-match prediction; as points are played it is updated from the rallies seen so far (`rally.py`, a grid of 61 possible settings and exact set and match dynamic programs, with win-by-2, 25-point sets, a 15-point fifth set and serve order).
+- **Tested on matches it never saw.** 10,098 matches with walk-forward pre-match odds; the serving rule for the test was learned from 2021 alone. Average error 0.387 against 0.508 for the pre-match odds, and the stated chances matched reality (for example, moments in deciding sets that it called 79% went on to win 81%).
+- **Two things measured and reported.** (1) The apparent "momentum" in serving streaks is fully explained by team strength: a fixed-strength model predicts the real win rates by streak length to within half a point. (2) A "trailing teams rally harder" effect looked real in a first fit but was an artifact of estimating on the same data; tested out of sample it made predictions worse, so it was removed.
+- **Browser and server agree.** `docs/rally.js` mirrors `rally.py`; `tests/test_rally_js.py` runs both and checks they match to nine decimal places.
+
+Commands: `python -m vbpredict.rally_eval` (one time; streams about 3 GB, caches each season, writes `docs/data/rally.json`) and `python -m vbpredict.replays` (after `python -m vbpredict.tournament`; writes `docs/data/replays.json` from the small committed extract `data/pbp_tournament.csv.gz`).
+
 ## Architecture
 
 ```mermaid
@@ -157,6 +169,10 @@ src/vbpredict/
   simulate.py          Monte Carlo seasons and brackets, with strength-uncertainty ranges
   tournament.py        rebuild past NCAA brackets and replay them without peeking
   styles.py            playing styles per team and the style-vs-style check
+  pbp.py               play-by-play files turned into one row per rally
+  rally.py             rally-by-rally win probability engine
+  rally_eval.py        learns the rally rules and tests the in-match probabilities
+  replays.py           point-by-point replays of NCAA tournament matches
   players.py           match players and teams, measure returning production
   player_data.py       download player stats and rosters
   serving.py           next-season team state and head-to-head table
