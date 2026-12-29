@@ -27,7 +27,7 @@ function svg(tag, attrs = {}, text) {
   return n;
 }
 
-const state = { rally: null, engine: null, replays: [], current: null, index: 0, timer: null };
+const state = { rally: null, engine: null, replays: [], current: null, index: 0, timer: null, plays: {}, play: null, run: 0, playing: false };
 
 // ---------- the chart ----------
 // series: win chances (0 to 1) after each point; marks: indexes where a set ended; at: highlighted index
@@ -69,6 +69,25 @@ function fillMatches() {
   select(Number($("r-match").value));
 }
 
+async function loadPlays(season) {
+  if (state.plays[season] !== undefined) return state.plays[season];
+  try {
+    const res = await fetch(`data/plays_${season}.json`);
+    state.plays[season] = res.ok ? await res.json() : null;
+  } catch (err) { state.plays[season] = null; }
+  return state.plays[season];
+}
+
+async function prepareCourt(m) {
+  const plays = await loadPlays(m.season);
+  if (state.current !== m) return;  // the person picked another match meanwhile
+  state.play = plays && plays[m.id] ? plays[m.id] : null;
+  const has = state.play !== null;
+  $("r-courtopts").hidden = !has; $("r-courtnote").hidden = !has;
+  $("r-courtbox").hidden = !(has && $("r-courton").checked);
+  if (has) { buildCourt(m); clearCourt("Press Play to watch the match rally by rally, or use the arrows to step through it."); }
+}
+
 function select(i) {
   stop();
   state.current = state.replays[i];
@@ -91,13 +110,18 @@ function select(i) {
     li.append(b);
     return li;
   }));
+  state.play = null;
+  $("r-courtbox").hidden = true; $("r-courtopts").hidden = true; $("r-courtnote").hidden = true;
   show(0);
+  prepareCourt(m);
 }
 
-function show(i) {
+function show(i, opts = {}) {
   const m = state.current;
   state.index = Math.max(0, Math.min(i, m.p.length - 1));
   i = state.index;
+  if (state.play && !opts.keepCourt) clearCourt(i === 0 ? "Press Play to watch the match rally by rally, or use the arrows to step through it."
+    : "Showing the score after " + i + " points. Press Play or Point \u2192 to watch the next rally.");
   const r = m.rallies;
   // the score after i points
   let sa = 0, sb = 0, a = 0, b = 0, setNo = 1, serving = m.set_scores[0].a_served_first;
@@ -130,17 +154,132 @@ function show(i) {
 }
 
 function stop() {
+  state.playing = false;
+  state.run += 1;  // cancels any animation in progress
   if (state.timer) { clearInterval(state.timer); state.timer = null; }
   const b = $("r-play"); if (b) b.textContent = "Play";
 }
-function play() {
-  if (state.timer) { stop(); return; }
-  if (state.index >= state.current.p.length - 1) show(0);
+const courtOn = () => state.play !== null && $("r-courton").checked;
+const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
+const speed = () => Number($("r-speed").value);
+
+async function play() {
+  if (state.playing) { stop(); return; }
+  const last = state.current.p.length - 1;
+  if (state.index >= last) show(0);
   $("r-play").textContent = "Pause";
-  state.timer = setInterval(() => {
-    if (state.index >= state.current.p.length - 1) { stop(); return; }
-    show(state.index + 1);
-  }, 90);
+  if (!courtOn()) {
+    state.playing = true;
+    state.timer = setInterval(() => {
+      if (state.index >= last) { stop(); return; }
+      show(state.index + 1);
+    }, 90);
+    return;
+  }
+  state.playing = true;
+  const token = ++state.run;
+  while (state.playing && token === state.run && state.index < last) {
+    const done = await animateRally(state.index, token);
+    if (!done || token !== state.run) return;
+    show(state.index + 1, { keepCourt: true });
+    await sleep(350 * speed());
+  }
+  if (token === state.run) stop();
+}
+
+async function stepForward() {
+  stop();
+  if (!courtOn() || state.index >= state.current.p.length - 1) { show(state.index + 1); return; }
+  const token = ++state.run;
+  state.playing = true;
+  const done = await animateRally(state.index, token);
+  if (done && token === state.run) { show(state.index + 1, { keepCourt: true }); state.playing = false; }
+}
+
+// ---------- the court ----------
+const C = () => window.Court;
+function buildCourt(m) {
+  const G = C().GEOM, host = $("r-court");
+  const el = (tag, attrs, text) => svg(tag, attrs, text);
+  const g = el("g", { class: "court" });
+  const left = G.netX - G.half, right = G.netX + G.half, top = G.top, bottom = G.top + G.size;
+  g.append(el("rect", { x: left, y: top, width: right - left, height: G.size, class: "floor" }));
+  g.append(el("rect", { x: left, y: top, width: G.half, height: G.size, class: "tintA" }));
+  g.append(el("rect", { x: G.netX, y: top, width: G.half, height: G.size, class: "tintB" }));
+  g.append(el("rect", { x: left, y: top, width: right - left, height: G.size, class: "line" }));
+  for (const side of [-1, 1]) g.append(el("line", { x1: G.netX + side * G.half / 3, x2: G.netX + side * G.half / 3, y1: top, y2: bottom, class: "thin" }));
+  g.append(el("line", { x1: G.netX, x2: G.netX, y1: top - 14, y2: bottom + 14, class: "net" }));
+  g.append(el("text", { x: left + 8, y: top - 22, class: "label labelA" }, m.a));
+  g.append(el("text", { x: right - 8, y: top - 22, class: "label labelB", "text-anchor": "end" }, m.b));
+  g.append(el("g", { id: "court-marks" }));
+  g.append(el("ellipse", { id: "court-shadow", class: "shadow", rx: 9, ry: 4, cx: -50, cy: -50 }));
+  g.append(el("circle", { id: "court-ball", class: "ball", r: 10, cx: -50, cy: -50 }));
+  host.replaceChildren(g);
+}
+function clearCourt(caption) {
+  const marks = $("court-marks"); if (marks) marks.replaceChildren();
+  const ball = $("court-ball"); if (ball) { ball.setAttribute("cx", -50); ball.setAttribute("cy", -50); $("court-shadow").setAttribute("cx", -50); }
+  $("r-caption").textContent = caption || "";
+}
+function placeBall(x, y, lift) {
+  $("court-ball").setAttribute("cx", x); $("court-ball").setAttribute("cy", y - lift);
+  const sh = $("court-shadow"); sh.setAttribute("cx", x); sh.setAttribute("cy", y + 8);
+}
+function tween(ms, fn, token) {
+  return new Promise((resolve) => {
+    const t0 = performance.now();
+    const tick = (now) => {
+      if (token !== state.run) { resolve(false); return; }
+      const t = Math.min(1, (now - t0) / ms);
+      fn(t);
+      if (t < 1) requestAnimationFrame(tick); else resolve(true);
+    };
+    requestAnimationFrame(tick);
+  });
+}
+function marker(side, key, x, y, name) {
+  const marks = $("court-marks");
+  let g = marks.querySelector(`[data-key="${key}"]`);
+  if (!g) {
+    g = svg("g", { "data-key": key });
+    g.append(svg("circle", { r: 15, class: side === 0 ? "pA" : "pB" }), svg("text", { class: "pname", y: 34 }, name));
+    marks.append(g);
+  }
+  g.setAttribute("transform", `translate(${x},${y})`);
+}
+
+async function animateRally(k, token) {
+  const m = state.current, play = state.play;
+  const { beats, scorer } = C().beatsFor(play.rallies[k], play.players, [m.a, m.b], k);
+  clearCourt("");
+  const speedMul = speed();
+  let pos = null;
+  for (const b of beats) {
+    const to = C().xy(b.to);
+    const from = pos || to;
+    const dist = Math.hypot(to.x - from.x, to.y - from.y);
+    if (pos) {
+      const ms = Math.max(240, dist * 1.1) * speedMul;
+      const arc = Math.min(70, dist * 0.12);
+      const ok = await tween(ms, (t) => placeBall(from.x + (to.x - from.x) * t, from.y + (to.y - from.y) * t, Math.sin(Math.PI * t) * arc), token);
+      if (!ok) return false;
+    } else placeBall(to.x, to.y, 0);
+    pos = to;
+    $("r-caption").textContent = b.text;
+    if (b.marker) marker(b.side, `${b.side}-${b.player}`, to.x, to.y, b.name);
+    if (b.point) {
+      const marks = $("court-marks");
+      if (b.kind === "net") marks.append(svg("text", { x: to.x, y: to.y - 18, class: "mark" }, "net"));
+      else if (b.kind === "out") marks.append(svg("text", { x: to.x, y: to.y - 18, class: "mark" }, "out"));
+      else marks.append(svg("circle", { cx: to.x, cy: to.y, r: 24, class: "ring" }));
+    }
+    await sleep((b.point ? 500 : 140) * speedMul);
+    if (token !== state.run) return false;
+  }
+  const team = scorer === 0 ? m.a : m.b;
+  $("r-caption").textContent = `Point for ${team}. ${beats[beats.length - 1].text}.`;
+  await sleep(450 * speedMul);
+  return token === state.run;
 }
 
 // ---------- the live tracker ----------
@@ -351,7 +490,8 @@ $("r-season").addEventListener("change", fillMatches);
 $("r-match").addEventListener("change", () => select(Number($("r-match").value)));
 $("r-play").addEventListener("click", play);
 $("r-back").addEventListener("click", () => { stop(); show(state.index - 1); });
-$("r-fwd").addEventListener("click", () => { stop(); show(state.index + 1); });
+$("r-fwd").addEventListener("click", () => { stepForward(); });
+$("r-courton").addEventListener("change", () => { stop(); $("r-courtbox").hidden = !(state.play && $("r-courton").checked); });
 $("r-scrub").addEventListener("input", (e) => { stop(); show(Number(e.target.value)); });
 $("l-pa").addEventListener("click", () => addPoint("A"));
 $("l-pb").addEventListener("click", () => addPoint("B"));

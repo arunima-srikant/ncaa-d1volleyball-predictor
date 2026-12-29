@@ -70,7 +70,9 @@ The [tracker page](https://arunima-srikant.github.io/ncaa-d1volleyball-predictor
 - **Two things measured and reported.** (1) The apparent "momentum" in serving streaks is fully explained by team strength: a fixed-strength model predicts the real win rates by streak length to within half a point. (2) A "trailing teams rally harder" effect looked real in a first fit but was an artifact of estimating on the same data; tested out of sample it made predictions worse, so it was removed.
 - **Browser and server agree.** `docs/rally.js` mirrors `rally.py`; `tests/test_rally_js.py` runs both and checks they match to nine decimal places.
 
-Commands: `python -m vbpredict.rally_eval` (one time; streams about 3 GB, caches each season, writes `docs/data/rally.json`) and `python -m vbpredict.replays` (after `python -m vbpredict.tournament`; writes `docs/data/replays.json` from the small committed extract `data/pbp_tournament.csv.gz`).
+- **A court you can watch.** For every replayed match, `plays.py` keeps the touch-by-touch record of each rally (serve, receive, set, attack, dig, block, and how the point ended) and `docs/court.js` animates it on a top-down court. The data says who touched the ball and what they did, not where they stood, so touches are drawn at typical spots, and the page says so. Detail loads one season at a time (about 0.6 MB each).
+
+Commands: `python -m vbpredict.rally_eval` (one time; streams about 3 GB, caches each season, writes `docs/data/rally.json`) and `python -m vbpredict.replays` (after `python -m vbpredict.tournament`; writes `docs/data/replays.json` from the small committed extract `data/pbp_tournament.csv.gz`) followed by `python -m vbpredict.plays` (writes `docs/data/plays_<season>.json` from `data/pbp_tournament_events.csv.gz`).
 
 ## Architecture
 
@@ -173,6 +175,7 @@ src/vbpredict/
   rally.py             rally-by-rally win probability engine
   rally_eval.py        learns the rally rules and tests the in-match probabilities
   replays.py           point-by-point replays of NCAA tournament matches
+  plays.py             touch-by-touch detail of those matches for the court view
   players.py           match players and teams, measure returning production
   player_data.py       download player stats and rosters
   serving.py           next-season team state and head-to-head table

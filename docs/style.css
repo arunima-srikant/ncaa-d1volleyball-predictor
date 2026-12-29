@@ -433,3 +433,25 @@ table th.left, table td.left { text-align: left; }
   .tteam { grid-template-columns: 1fr auto auto; }
   .chart .tick, .chart .who { font-size: 15px; }
 }
+
+/* ---------- the court ---------- */
+.court-wrap { max-width: 46rem; margin-top: 0.75rem; }
+.court-wrap svg { width: 100%; height: auto; display: block; background: var(--board); border-radius: 10px; }
+.court-caption { min-height: 2.6em; max-width: 46rem; margin: 0.5rem 0 0; font-size: 1.0625rem; font-weight: 600; }
+.court-options { display: flex; flex-wrap: wrap; gap: 1rem; align-items: center; margin: 0.5rem 0; }
+.court-options select.small { padding: 0.2rem 0.4rem; margin-left: 0.3rem; max-width: 8rem; }
+.court .floor { fill: #2b333d; }
+.court .tintA { fill: #8edbf2; opacity: 0.08; }
+.court .tintB { fill: #ff9d6c; opacity: 0.08; }
+.court .line { stroke: #cfd8df; stroke-width: 3; fill: none; }
+.court .thin { stroke: #7d8a96; stroke-width: 2; stroke-dasharray: 6 6; fill: none; }
+.court .net { stroke: #f2f5f7; stroke-width: 8; }
+.court .label { font-size: 22px; font-weight: 700; }
+.court .labelA { fill: #8edbf2; } .court .labelB { fill: #ff9d6c; }
+.court .ball { fill: #fff; stroke: #20262e; stroke-width: 2.5; }
+.court .shadow { fill: rgba(0, 0, 0, 0.35); }
+.court .pA { fill: #8edbf2; stroke: #20262e; stroke-width: 2; }
+.court .pB { fill: #ff9d6c; stroke: #20262e; stroke-width: 2; }
+.court .pname { font-size: 17px; fill: #f2f5f7; text-anchor: middle; paint-order: stroke; stroke: #20262e; stroke-width: 4px; }
+.court .ring { fill: none; stroke: #ffb21e; stroke-width: 5; }
+.court .mark { font-size: 20px; font-weight: 700; fill: #ffb21e; text-anchor: middle; paint-order: stroke; stroke: #20262e; stroke-width: 4px; }

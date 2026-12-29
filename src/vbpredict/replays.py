@@ -105,7 +105,7 @@ def build_replays(extract: pd.DataFrame, tournaments: dict, rules: Rules, moment
             idx = np.where(s["set"] == st)[0]
             set_scores.append({"set": int(st), "a": int(ax[idx[-1]]), "b": int(bx[idx[-1]]), "a_served_first": bool(srv[idx[0]])})
         out.append({
-            "season": row.season, "round": int(row.round), "round_name": ROUND_NAMES.get(int(row.round), f"Round {row.round}"),
+            "id": f"{row.pbp_date}|{a_name}|{b_name}", "season": row.season, "round": int(row.round), "round_name": ROUND_NAMES.get(int(row.round), f"Round {row.round}"),
             "date": row.date, "a": a_name, "b": b_name, "p0": round(float(p0), 4), "winner": a_name if a_won else b_name,
             "sets": f"{max(a_sets, b_sets)}-{min(a_sets, b_sets)}", "a_location": row.location if a_is_winner else {"Home": "Away", "Away": "Home"}.get(row.location, row.location),
             "set_scores": set_scores, "key_moments": key,

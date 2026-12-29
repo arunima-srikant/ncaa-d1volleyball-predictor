@@ -32,6 +32,16 @@
         <li><strong>A match is the first team to win 3 sets.</strong> If the teams split the first four sets, a fifth and final set is played, but only to 15 points (still win by 2).</li>
         <li><strong>Serving is a small disadvantage.</strong> In more than 3.9 million real rallies, the team that served won only 43% of them, because receiving the ball gives the other team time to set up an attack.</li>
       </ul>
+      <p>The words you will see on the court:</p>
+      <ul>
+        <li><strong>Serve.</strong> The first hit of every rally, from behind the back line.</li>
+        <li><strong>Reception (or pass).</strong> The receiving team&rsquo;s first touch, which sends the serve up toward their setter.</li>
+        <li><strong>Set.</strong> A gentle, accurate pass near the net that puts the ball where a teammate can hit it.</li>
+        <li><strong>Attack (or spike).</strong> A hard swing that sends the ball over the net. An attack that scores is a <strong>kill</strong>; a serve that scores outright is an <strong>ace</strong>.</li>
+        <li><strong>Block.</strong> One or more players at the net jump to stop an attack. A block that stops it for a point is a <em>block point</em>.</li>
+        <li><strong>Dig.</strong> Saving a hard-hit ball before it touches the floor.</li>
+        <li><strong>Error.</strong> A mistake that hands the point to the other team: a serve into the net, an attack out of bounds, or a double touch.</li>
+      </ul>
       <p>The percentages on this page always mean: &ldquo;if this match were replayed many times from exactly this moment, how often would this team win?&rdquo;</p>
     </section>
 
@@ -58,14 +68,23 @@
           <div class="tmid"><span id="r-setlabel"></span><span class="tserve" id="r-serve"></span></div>
           <div class="tteam"><span class="tname" id="r-b"></span><span class="tsets" id="r-b-sets"></span><span class="tpts" id="r-b-pts"></span></div>
         </div>
-        <p class="headline" id="r-chance"></p>
-        <div class="chart" id="r-chart"></div>
         <div class="transport">
           <button type="button" class="tbtn" id="r-play">Play</button>
           <button type="button" class="tbtn" id="r-back" aria-label="Back one point">&larr; Point</button>
           <button type="button" class="tbtn" id="r-fwd" aria-label="Forward one point">Point &rarr;</button>
           <label class="scrub"><span class="visually-hidden">Move through the match</span><input type="range" id="r-scrub" min="0" value="0"></label>
         </div>
+        <div id="r-courtbox" hidden>
+          <div class="court-wrap"><svg id="r-court" viewBox="0 0 960 520" role="img" aria-label="Top-down view of a volleyball court with the net in the middle. A ball moves between the two teams as each rally is played."></svg></div>
+          <p class="court-caption" id="r-caption" aria-live="polite"></p>
+        </div>
+        <div class="court-options" id="r-courtopts" hidden>
+          <label><input type="checkbox" id="r-courton" checked> Show the court</label>
+          <label>Speed <select id="r-speed" class="light-input small"><option value="1.6">Slow</option><option value="1" selected>Normal</option><option value="0.5">Fast</option></select></label>
+        </div>
+        <p class="note" id="r-courtnote" hidden>The play-by-play data records who touched the ball and what they did, not where on the court they were standing. So each touch is drawn at a typical spot for that kind of touch (receivers at the back, the setter near the net, attackers along the net), and the exact positions are illustrative. The sequence of touches, the players and how each point ended are real.</p>
+        <p class="headline" id="r-chance"></p>
+        <div class="chart" id="r-chart"></div>
         <h3>The biggest swings</h3>
         <p class="note">These are the points that changed the chance of winning the most. Select one to jump to it.</p>
         <ol class="moments" id="r-moments"></ol>
@@ -171,6 +190,7 @@
   </footer>
 
   <script src="rally.js"></script>
+  <script src="court.js"></script>
   <script src="tracker.js"></script>
 </body>
 </html>

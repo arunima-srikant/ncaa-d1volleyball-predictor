@@ -31,11 +31,13 @@ def _score(text: str):
         return None
 
 
-def rallies_from_rows(rows: Iterable[list[str]]) -> Iterator[list]:
+def rallies_from_rows(rows: Iterable[list[str]], keep=None, with_events: bool = False) -> Iterator[list]:
     """Yield [contest, date, set, away, home, away pts, home pts, server_home, point_home] per rally.
 
     rows: CSV rows, header first. Older seasons have no contest id, so the date and the two
-    team names identify the match."""
+    team names identify the match.
+    keep: optional function (date, away, home) -> bool; other matches are skipped quickly.
+    with_events: also add, as a last item, the rows of the rally as (team, event, player) triples."""
     rows = iter(rows)
     header = next(rows)
     ix = {c: i for i, c in enumerate(header)}
@@ -43,6 +45,8 @@ def rallies_from_rows(rows: Iterable[list[str]]) -> Iterator[list]:
     st, sc, tm, ev = ix["set"], ix["score"], ix["team"], ix["event"]
     di, ai, hi = ix["date"], ix["away_team"], ix["home_team"]
     key, pending, last = None, None, None
+    events: list = []
+    pi = ix.get("player")
 
     def close(score):
         if pending is None or score is None:
@@ -50,18 +54,21 @@ def rallies_from_rows(rows: Iterable[list[str]]) -> Iterator[list]:
         k, date, away, home, (a, h), server = pending
         da, dh = score[0] - a, score[1] - h
         if (da, dh) in ((1, 0), (0, 1)):  # exactly one point was scored
-            return [k[0], date, k[1], away, home, a, h, int(server == home), int(dh == 1)]
+            row = [k[0], date, k[1], away, home, a, h, int(server == home), int(dh == 1)]
+            return row + [list(events)] if with_events else row
         return None
 
     for r in rows:
         if len(r) < len(header):
+            continue
+        if keep is not None and not keep(r[di], r[ai], r[hi]):
             continue
         match = r[cid] if cid is not None else f"{r[di]}|{r[ai]}|{r[hi]}"
         k = (match, r[st])
         s = _score(r[sc])
         if k != key:
             out = close(last)
-            pending = None
+            pending, events = None, []
             if out:
                 yield out
             key, last = k, None
@@ -72,6 +79,9 @@ def rallies_from_rows(rows: Iterable[list[str]]) -> Iterator[list]:
             if out:
                 yield out
             pending = (k, r[di], r[ai], r[hi], s, r[tm])
+            events = []
+        if with_events and pending is not None:
+            events.append((r[tm], r[ev], r[pi] if pi is not None else ""))
         last = s
     out = close(last)
     if out:

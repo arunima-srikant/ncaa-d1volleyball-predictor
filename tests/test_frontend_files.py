@@ -120,7 +120,7 @@ def test_styles_page_is_linked_and_reads_the_exported_data():
 
 def test_tracker_page_loads_its_engine_and_data_and_explains_scoring():
     html = (DOCS / "tracker.html").read_text()
-    assert html.index("rally.js") < html.index("tracker.js")
+    assert html.index("rally.js") < html.index("tracker.js") and html.index("court.js") < html.index("tracker.js")
     js = (DOCS / "tracker.js").read_text()
     assert "data/rally.json" in js and "data/replays.json" in js
     for page in ("index.html", "monitor.html", "simulator.html", "styles.html", "tournament.html", "tracker.html"):
@@ -129,4 +129,5 @@ def test_tracker_page_loads_its_engine_and_data_and_explains_scoring():
         assert phrase in html
     ids = set(__import__("re").findall(r'\$\("([a-z0-9-]+)"\)', js))
     present = set(__import__("re").findall(r'id="([a-z0-9-]+)"', html))
+    ids = {i for i in ids if not i.startswith('court-')}  # drawn by the script itself
     assert ids <= present, ids - present
